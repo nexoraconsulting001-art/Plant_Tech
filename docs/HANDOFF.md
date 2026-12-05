@@ -53,16 +53,16 @@ walkthroughs (screens shared in chat).
    them, no destructive tests).
 2. **Production release (owner's go, not 18:00-21:30 IST):** push `prod-ready` to `main` (production deploy waits
    for the owner's approval in GitHub > Actions > Backend deploy > Review deployments). Check /readyz and that
-   /api/customers/outstanding answers 401. Then the production app: GitHub > Actions > App build, branch `main`,
+   GET /api/customers/abc/ledger answers 401 (404 means round 2 is not there; `/api/customers/outstanding` is no
+   test: round 1's `/{customer_id}` route answers it with 401 too). Then the production app: GitHub > Actions > App build, branch `main`,
    profile `prod-apk` (approval in the production environment), share the APK. Pushes to `staging`/`main` from a
    cloud session were once blocked by the session's safety check; on 5 Dec the `staging` push went through.
 3. Update `docs/SESSION-NOTES.md` and `docs/QA-CHECKLIST.md` (new rows for round 2) after the owner's test.
 
-## 4. Open items from earlier (not confirmed by the owner)
-- QA -> production data copy (`~/Plant_Tech/deploy/copy-qa-to-prod.sh` on the VM, docs/PROD-RELEASE.md step D) and
-  the production demo cron line
+## 4. Open items from earlier
+- Done (owner confirmed 5 Dec 2026): the QA -> production data copy (`~/Plant_Tech/deploy/copy-qa-to-prod.sh` on
+  the VM, docs/PROD-RELEASE.md step D) and the production demo cron line
   `2 0 * * * bash /home/ubuntu/Plant_Tech/deploy/demo-refresh.sh prod 9654346434 >> /home/ubuntu/nurserypos-demo-prod.log 2>&1`.
-  Ask the owner whether both were done.
 - Web app (owner asked to discuss before any change; no decision yet).
 - The owner wanted a branch from `staging` with a context file to work on features separately (`context.md`); the
   copy written earlier lived in a cloud scratchpad and is gone: this file replaces it.

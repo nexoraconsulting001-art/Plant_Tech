@@ -43,7 +43,7 @@ Then start Claude Code in that folder (`claude`), or move this exact chat with
    quotes), More > WhatsApp app with WhatsApp Business.
 2. Tell the new chat what to fix, or "go for production" (then: push to `main`, approve the deploy in GitHub,
    production app build `prod-apk` with approval; never 18:00-21:30 IST).
-3. Still to confirm from earlier: the QA -> production data copy on the VM and the production demo-shop daily
+3. Done (owner confirmed 5 Dec 2026): the QA -> production data copy on the VM and the production demo-shop daily
    refresh line (both in `docs/HANDOFF.md`, section 4).
 
 ## Good to know for the new chat

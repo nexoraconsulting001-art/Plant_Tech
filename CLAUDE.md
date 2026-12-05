@@ -11,7 +11,8 @@ line ~544); `docs/ROADMAP.md` is the order of work (open issues, then iOS, then 
   `.github/workflows/deploy.yml`. Push it only when the owner asks; bringing `prod-ready` into `staging` is an
   owner decision.
 - `main`: production. Released on 9 Nov 2026 (aad471f, the same server code as `staging`); production's data was
-  wiped (copy kept on the VM) and gets QA's data on the pilots' move evening (`docs/PROD-RELEASE.md`, step D).
+  wiped (copy kept on the VM), then got QA's data in the pilots' move (`docs/PROD-RELEASE.md`, step D; done, owner
+  confirmed 5 Dec 2026).
   Pushing it deploys production (after the owner's approval in GitHub): push it only when the owner asks for a
   production release, never on your own.
 - GitHub's default branch is `main`; a new session still works on `prod-ready`.
