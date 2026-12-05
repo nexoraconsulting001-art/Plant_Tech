@@ -152,6 +152,7 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/whatsapp-queries",
       [
         "expo-splash-screen",
         {
