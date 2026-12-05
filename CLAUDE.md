@@ -1,6 +1,6 @@
 # Hara Hisaab (Plant_Tech): instructions for Claude sessions
 
-Read `docs/SESSION-NOTES.md` first: it says where the work stands, what is waiting on the owner and how to test.
+Read `docs/HANDOFF.md` first (the latest hand-over), then `docs/SESSION-NOTES.md`: it says where the work stands, what is waiting on the owner and how to test.
 `docs/PRODUCTION-PLAN.md` is the production and scale plan (status from line ~573, owner decisions D1–D17 from
 line ~544); `docs/ROADMAP.md` is the order of work (open issues, then iOS, then production and scale).
 

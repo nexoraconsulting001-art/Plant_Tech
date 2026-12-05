@@ -4,9 +4,10 @@ Hand-over notes so the next session can pick up without the old chat. No secrets
 passwords live only in the VM's `deploy/.env` and in EAS, and the owner enters them. The standing rules and
 branch map are also in `CLAUDE.md` at the repo root.
 
-## Start here (5 Dec 2026): production feedback round 2, built on `prod-ready`, not committed yet
-Plan: /root/.claude/plans/misty-zooming-naur.md (approved 5 Dec). Everything below is in the working copy of
-`prod-ready` (owner: commit only when asked). Checked: backend ruff + full pytest (509 passed on MongoDB 7 rs0),
+## Start here (5 Dec 2026): production feedback round 2, on `prod-ready` and QA (`staging` a69f505)
+Hand-over: docs/HANDOFF.md (state, next steps, how to work). Committed 8fb07b5 + 7b6e669 (+ a69f505 dnspython
+security fix), pushed to `prod-ready` and `staging` on the owner's ask; QA deployed green; QA app build started
+(Actions run 47540684022). Production (`main`) not updated. Checked: backend ruff + full pytest (509 passed on MongoDB 7 rs0),
 app tsc / eslint (0 errors) / i18n (Hindi for every new text) / Node tests, and a local browser walkthrough of each
 part (devserver on the local MongoDB replica set: the in-memory mongomock no longer starts with this pymongo).
 - **A1 Decimals everywhere:** every unit takes decimals (1.5 pcs); stock, history, bill, PDF, WhatsApp keep them.
