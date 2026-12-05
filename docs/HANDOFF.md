@@ -9,7 +9,7 @@ No secrets here: keys live only in the VM's `deploy/.env`, GitHub environments a
 | `prod-ready` (work branch) | a69f505 + this hand-over commit. Holds everything below. |
 | `staging` (QA server, https://nurserypos-staging.140-238-251-141.sslip.io) | a69f505, deployed 5 Dec ~16:00 IST, green, /readyz ok, new routes answer 401 without login. Migrations 1103 (credit ledger) and 1104 (quotes 30 days) ran. |
 | `main` (production, https://nurserypos.140-238-251-141.sslip.io) | aecbef5 (round 1 + demo refresh). Production server has NOT got round 2. |
-| QA app | Build 5 (1.2.0) on the phone. New QA build started 5 Dec 21:42 IST from `staging` a69f505, profile `staging` (GitHub Actions run 47540684022, "App build"). The download link appears in that run's summary. |
+| QA app | New QA build **1.2.0 (versionCode 6)** made 5 Dec 22:19 IST from `staging` a69f505, profile `staging` (Actions run 47540684022, EAS build 38321871-29c6-40c6-9c5c-bce2064feade). APK: https://expo.dev/artifacts/eas/xzE_YfvSghzjafJhPxkWQ3uI9f4Er-bSNFbMD4a00TM.apk (Expo keeps artifacts for a limited time). Has all of round 2 incl. WhatsApp Business. |
 | Production app | Hara Hisaab 1.2.0 (5), EAS build 74a3ea6b (Sentry on). Not updated with round 2. |
 | CI | All green on a69f505 (tests, app checks, dependency audit, image scan, secret scan). |
 
@@ -46,7 +46,7 @@ Tests: backend 509 passed / 2 skipped (new `tests/test_credit.py`, `tests/test_q
 walkthroughs (screens shared in chat).
 
 ## 3. Next steps
-1. **Owner:** install the new QA APK (link from run 47540684022) and test on the phone: decimals (sell 1.5 pcs),
+1. **Owner:** install the new QA APK (link in section 1) and test on the phone: decimals (sell 1.5 pcs),
    Add new item on a paper order, credit (part payment, Credit, Add payment, Who owes money, opening balance), quotes
    (Share quote PDF and WhatsApp, Create order, Open quotes), More > WhatsApp app with WhatsApp Business installed.
    Use the demo shop or test customers on QA (QA also holds a copy of the pilot shops' real customers: never message
