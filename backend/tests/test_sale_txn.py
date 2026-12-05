@@ -224,7 +224,7 @@ def test_saved_orders_have_a_date_and_expire(client, mongo):
     # the TTL index is on saved_at, a date.
     assert isinstance(raw["saved_at"], datetime) and datetime.fromisoformat(raw["updated_at"])
     ttl = [i for i in mongo[TEST_DB].carts.list_indexes() if "expireAfterSeconds" in i]
-    assert [(list(i["key"]), i["expireAfterSeconds"]) for i in ttl] == [(["saved_at"], 7 * 86400)]
+    assert [(list(i["key"]), i["expireAfterSeconds"]) for i in ttl] == [(["saved_at"], 30 * 86400)]  # quotes: 30 days (Dec 2026)
     # An order saved by an older server (ISO string, no saved_at) is read meanwhile and gets saved_at.
     old = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
     mongo[TEST_DB].carts.update_one({}, {"$set": {"updated_at": old}, "$unset": {"saved_at": ""}})

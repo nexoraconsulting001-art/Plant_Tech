@@ -4,7 +4,43 @@ Hand-over notes so the next session can pick up without the old chat. No secrets
 passwords live only in the VM's `deploy/.env` and in EAS, and the owner enters them. The standing rules and
 branch map are also in `CLAUDE.md` at the repo root.
 
-## Start here (10 Nov 2026)
+## Start here (5 Dec 2026): production feedback round 2, built on `prod-ready`, not committed yet
+Plan: /root/.claude/plans/misty-zooming-naur.md (approved 5 Dec). Everything below is in the working copy of
+`prod-ready` (owner: commit only when asked). Checked: backend ruff + full pytest (509 passed on MongoDB 7 rs0),
+app tsc / eslint (0 errors) / i18n (Hindi for every new text) / Node tests, and a local browser walkthrough of each
+part (devserver on the local MongoDB replica set: the in-memory mongomock no longer starts with this pymongo).
+- **A1 Decimals everywhere:** every unit takes decimals (1.5 pcs); stock, history, bill, PDF, WhatsApp keep them.
+  Server: `units.check_quantity` removed (no more `whole_quantity`), `units.measured()` keeps item counting (10 pcs =
+  10 items, 1.5 kg = 1 item), `units.qty_text()` prints up to 3 decimals. App: `wholeUnit` -> `measuredUnit` (label
+  "per kg" only), `roundQty(n)` 3 decimals, decimal pads everywhere.
+- **A2 "Add new item" on Check the order** (paper orders): replaces "Sell on this bill only" for a line with no product
+  (stock permission); saves the product (opening stock default = the line's quantity, the written text as an other
+  name) and the bill takes the quantity off. Employees without stock permission keep "Sell on this bill only".
+- **B Credit (udhaar) + customer ledger:** `routers/ledger.py`, collection `customer_ledger` (migration 1103),
+  `customers.outstanding`. Bills: method "Credit" (all on credit) or Cash/UPI/Card + `paid_amount` (part payment);
+  bills keep `paid_amount`/`credit_amount`; cancel/correct take the credit back, all in the bill's transaction.
+  Routes: GET /customers/outstanding, GET /customers/{id}/ledger, POST /customers/{id}/payments (Idempotency-Key,
+  refuses more than owed), POST /customers/{id}/opening-balance (owner, until the first other entry). Reports: the
+  paid part under its method, the credit part under "Credit" (rollups.method_parts; Orders filter Credit = every bill
+  with a credit part); "payments" (received in the period); exports: Paid now / On credit columns, Payments sheet;
+  shop export includes the ledger; daily summary shows Credit. App: Pay screen (Credit tile with a confirm, "Part
+  payment, rest on credit"), bill screen and PDF ("PAID ₹200 (Cash) · ON CREDIT ₹270"), customer page (Owes, Add
+  payment, Opening balance, Credit history), Customers > Who owes money, Reports (On credit, Payments received).
+- **C Quotes:** the saved order is the customer's Quote (cart header "Quote", button "Create order"; a correction
+  keeps "Order"); New order lists "Open quotes" (GET /orders/cart/open, all days; /today kept for older apps); quotes
+  kept 30 days (KEEP_DAYS 30, migration 1104 changes the TTL index); "Share quote": WhatsApp text or a QUOTATION PDF
+  (POST /orders/cart/quote.html from what is on the phone, valid 7 days, no stock taken). The bill empties the quote.
+- **D WhatsApp Business:** More > WhatsApp app (WhatsApp / WhatsApp Business / Ask each time, kept on the phone;
+  shown only on Android builds with the module); `src/whatsapp.ts` opens the chosen package with
+  expo-intent-launcher (new native module) and falls back to the wa.me link; `plugins/whatsapp-queries.js` declares
+  both packages. **D changes the runtime fingerprint: it needs new QA and production app builds (owner's go).**
+  A-C alone are JavaScript + server: if they go out as an over-the-air update to build 5 first, commit D separately
+  (package.json, yarn.lock, app.json plugin, plugins/, src/whatsapp.ts and its callers) so the OTA keeps build 5's
+  fingerprint.
+- **Release order (owner decides):** server first (staging, then main with approval; migrations 1103 and 1104 run on
+  deploy), then the app. Bring the 3 earlier build-setting commits (9f6cd88, 6ab0ec5, f154c12) along.
+
+## Earlier: 10 Nov 2026
 - **Released, 10 Nov 2026 (owner's go, 13:42 IST):** `prod-ready` 550e93b pushed to `staging` and `main`. QA live
   13:51 IST (deploy green, /readyz ok, 68 routes incl. /orders/cart/today, /ai/scan-order, /reports/sales/export,
   401 without login); production live 13:53 IST after the owner's approval (deploy green, /readyz ok, the new routes

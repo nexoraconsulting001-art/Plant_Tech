@@ -1,5 +1,6 @@
-// The unit a product is sold in (the server's backend/units.py has the same list). Pieces and packs are
-// counted in whole numbers; weight, volume and length can be 1.5. Plants are always pieces.
+// The unit a product is sold in (the server's backend/units.py has the same list). Every unit takes decimals
+// (owner, Dec 2026: 1.5 pieces too, and the stock keeps the decimals). Pieces and packs are counted (10 pcs =
+// 10 items); weight, volume and length are measured (1.5 kg = 1 item, prices "per kg"). Plants are always pieces.
 // Lines and products saved before units existed have none and count as pieces.
 import { t } from "i18next";
 
@@ -9,10 +10,11 @@ const DECIMAL = new Set<string>(["kg", "g", "litre", "ml", "metre"]);
 
 export const MAX_QTY = 100000; // the server refuses more on one order line
 
-export const wholeUnit = (u?: string | null) => !DECIMAL.has(u ?? "pcs");
+// kg, g, litre, ml, metre: shown as "1.5 kg" and priced "per kg"; pieces and packs are counted
+export const measuredUnit = (u?: string | null) => DECIMAL.has(u ?? "pcs");
 
-// 1.4999 pieces -> 1; 0.12345 kg -> 0.123
-export const roundQty = (n: number, whole: boolean) => (whole ? Math.round(n) : Math.round(n * 1000) / 1000);
+// 0.12345 -> 0.123: the server keeps 3 decimals of every quantity
+export const roundQty = (n: number) => Math.round(n * 1000) / 1000;
 
 // "40 pcs", "1.5 kg": the short form next to a number
 export function unitShort(u?: string | null): string {

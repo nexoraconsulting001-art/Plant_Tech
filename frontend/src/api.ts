@@ -187,3 +187,18 @@ export async function fetchText(path: string): Promise<string> {
   }
   throw new ApiError(failed(res.status), res.status);
 }
+
+// A page the server makes from what is sent (the quote's QUOTATION page): the HTML as text.
+export async function postText(path: string, body: unknown): Promise<string> {
+  const timer = AbortSignal.timeout(TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, { method: "POST", headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify(body), signal: timer });
+    if (res.ok) return await res.text();
+  } catch {
+    if (timer.aborted) throw new TimeoutError();
+    throw new ApiError(i18n.t("No internet connection. Please check your connection and try again."), 0, "network");
+  }
+  throw new ApiError(failed(res.status), res.status);
+}

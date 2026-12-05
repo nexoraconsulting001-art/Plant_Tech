@@ -4,7 +4,7 @@
 // shared or saved on the phone (GET /api/reports/sales/export).
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -16,18 +16,21 @@ import { OptionRow, Sheet } from "@/src/components/sheet";
 import { useToast } from "@/src/components/toast";
 import { Button, ErrorView, Header, Icon, LoadingView, Screen, T } from "@/src/components/ui";
 import { formatCurrency, formatQty, plural } from "@/src/format";
+import { Method, METHODS, PAY_METHODS } from "@/src/payments";
 import { colors, radius, spacing } from "@/src/theme";
 
 type Bucket = { label: string; sales: number };
 type Report = {
   start: string; end: string; sales: number; orders: number; profit: number; buckets: Bucket[];
-  by_method: Record<"Cash" | "UPI" | "Card", number>; items: { name: string; quantity: number; amount: number }[];
+  by_method: Partial<Record<Method, number>>; items: { name: string; quantity: number; amount: number }[];
+  payments?: { total: number; by_method: Record<string, number> }; // received from customers who owed (servers since Dec 2026)
 };
 
 export default function Reports() {
   const { t } = useTranslation();
   const { date } = useLocalSearchParams<{ date?: string }>(); // from the daily summary notification
   const p = usePeriod("day", date);
+  const router = useRouter();
   const q = useQuery<Report>({ queryKey: ["report", p.kind, p.anchor], queryFn: () => apiGet(`/reports/sales?range=${p.kind}&date=${p.anchor}`) });
   const r = q.data;
   const { isOwner } = useAuth();
@@ -60,21 +63,36 @@ export default function Reports() {
 
             <View style={{ gap: spacing.sm }}>
               <T v="label" style={{ fontSize: 18 }}>{t("How customers paid")}</T>
-              {(["Cash", "UPI", "Card"] as const).map((m) => {
-                const share = r.sales ? Math.round((r.by_method[m] / r.sales) * 100) : 0;
+              {METHODS.filter((m) => m !== "Credit" || r.by_method.Credit != null).map((m) => {
+                const share = r.sales ? Math.round(((r.by_method[m] ?? 0) / r.sales) * 100) : 0;
                 return (
                   <View key={m} style={{ gap: spacing.xs }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                      <T v="bold">{t(m)}</T>
-                      <T v="bold">{formatCurrency(r.by_method[m])} <T v="small">· {share}%</T></T>
+                      <T v="bold">{m === "Credit" ? t("On credit") : t(m)}</T>
+                      <T v="bold" testID={`report-method-${m}`}>{formatCurrency(r.by_method[m] ?? 0)} <T v="small">· {share}%</T></T>
                     </View>
                     <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.page }}>
-                      <View style={{ width: `${share}%`, height: 8, borderRadius: 4, backgroundColor: colors.green }} />
+                      <View style={{ width: `${share}%`, height: 8, borderRadius: 4, backgroundColor: m === "Credit" ? colors.amber : colors.green }} />
                     </View>
                   </View>
                 );
               })}
             </View>
+
+            {!!r.payments && (
+              <View style={{ gap: spacing.sm }} testID="report-payments">
+                <T v="label" style={{ fontSize: 18 }}>{t("Payments received")}</T>
+                <T v="small">{t("Money paid by customers towards their credit, in this period.")}</T>
+                <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                  <T v="bold">{t("Total")}</T>
+                  <T v="bold" testID="report-payments-total">{formatCurrency(r.payments.total)}</T>
+                </View>
+                {r.payments.total > 0.004 && <T v="small">{PAY_METHODS.filter((m) => (r.payments!.by_method[m] ?? 0) > 0.004)
+                  .map((m) => `${t(m)} ${formatCurrency(r.payments!.by_method[m])}`).join("  ·  ")}</T>}
+                <Button title={t("Who owes money")} icon="notebook-outline" variant="outline" size="md"
+                  onPress={() => router.push("/customers/outstanding")} testID="report-outstanding" />
+              </View>
+            )}
 
             <View style={{ gap: 2 }} testID="report-items">
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: spacing.xs }}>

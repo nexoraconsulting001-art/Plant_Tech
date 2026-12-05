@@ -12,7 +12,7 @@
 // only changes when cancelled or corrected, so it is kept 5 minutes; its WhatsApp link never changes, so it is
 // asked for once per bill.
 import { useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import i18n from "i18next";
@@ -31,7 +31,9 @@ import { BottomBar, Button, Chip, ErrorView, Field, Header, Icon, LoadingView, S
 import { formatCurrency, formatDate, formatPhone, formatQtyUnit, formatTime } from "@/src/format";
 import { colors, radius, spacing } from "@/src/theme";
 import { billChanged } from "@/src/order";
+import { billSplit } from "@/src/payments";
 import type { BillRef, Invoice, Product } from "@/src/types";
+import { openWhatsApp } from "@/src/whatsapp";
 
 const autoSent = new Set<string>(); // bills WhatsApp already opened for by itself (while the app is open)
 const BILL_FOR_MS = 5 * 60_000;
@@ -75,8 +77,11 @@ export default function Bill() {
     const text = inv!.status === "Cancelled" ? en("Namaste{{name}}! Your bill {{no}} from {{shop}} has been cancelled.\nSee the bill: {{url}}\n\nReply to this message or save this number to open the link.", vars)
       : inv!.replaces ? en("Namaste{{name}}! Your corrected bill from {{shop}}: {{amount}} ({{no}}, replaces {{old}}).\nSee the bill: {{url}}\n\nReply to this message or save this number to open the link.", vars)
       : en("Namaste{{name}}! Your bill from {{shop}}: {{amount}} ({{no}}).\nSee the bill: {{url}}\n\nReply to this message or save this number to open the link.", vars);
+    const split = billSplit(inv!);
+    const owed = split.credit > 0.004 && inv!.status !== "Cancelled"
+      ? "\n" + en("Paid {{paid}}, on credit {{credit}}.", { paid: formatCurrency(split.paid), credit: formatCurrency(split.credit) }) : "";
     const digits = inv!.customer_phone.replace(/\D/g, "");
-    await Linking.openURL(`https://wa.me/${digits}?text=${encodeURIComponent(text)}`);
+    await openWhatsApp(digits, text.replace("\nSee the bill:", `${owed}\nSee the bill:`));
   });
 
   useEffect(() => {
@@ -166,7 +171,11 @@ export default function Bill() {
             <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: colors.green, alignItems: "center", justifyContent: "center", marginBottom: 6 }}>
               <Icon name="check-bold" size={50} color={colors.white} />
             </View>
-            <T v="amount">{t("{{amount}} paid", { amount: formatCurrency(inv.grand_total) })}</T>
+            <T v="amount">{billSplit(inv).credit > 0.004 && !billSplit(inv).paid ? t("{{amount}} on credit", { amount: formatCurrency(inv.grand_total) })
+              : t("{{amount}} paid", { amount: formatCurrency(billSplit(inv).paid) })}</T>
+            {billSplit(inv).credit > 0.004 && !!billSplit(inv).paid && (
+              <T v="bodyLarge" color={colors.amberInk}>{t("On credit: {{amount}}", { amount: formatCurrency(billSplit(inv).credit) })}</T>
+            )}
             <T v="body" color={colors.inkSoft}>{[t(inv.payment_method), t("Bill {{no}}", { no: inv.invoice_number }), formatTime(inv.created_at)].join(" · ")}</T>
             <T v="small">{t("Stock updated automatically")}</T>
           </View>
@@ -241,7 +250,13 @@ export default function Bill() {
             <T v="title">{t("Total")}</T>
             <T v="title" testID="bill-total">{formatCurrency(inv.grand_total)}</T>
           </View>
-          <T v="small">{t("Paid by {{method}} · made by {{name}}", { method: t(inv.payment_method), name: inv.created_by?.name ?? "" })}</T>
+          {billSplit(inv).credit > 0.004 ? (
+            <T v="small" testID="bill-credit">
+              {[billSplit(inv).paid ? t("Paid {{amount}} ({{method}})", { amount: formatCurrency(billSplit(inv).paid), method: t(inv.payment_method) }) : "",
+                t("On credit: {{amount}}", { amount: formatCurrency(billSplit(inv).credit) }),
+                t("made by {{name}}", { name: inv.created_by?.name ?? "" })].filter(Boolean).join(" · ")}
+            </T>
+          ) : <T v="small">{t("Paid by {{method}} · made by {{name}}", { method: t(inv.payment_method), name: inv.created_by?.name ?? "" })}</T>}
           {!!inv.upi_id && <T v="small" testID="bill-upi">{t("Paid to UPI ID {{upi}}", { upi: inv.upi_id })}</T>}
           {!!inv.corrected_by?.name && <T v="small">{t("Corrected by {{name}}", { name: inv.corrected_by.name })}</T>}
           {!!inv.replaces && (

@@ -44,7 +44,7 @@ class Rule:
 
 def rules() -> list[Rule]:
     return [
-        Rule("carts", "updated_at", 7, "D9: saved orders untouched for 7 days (carts.KEEP_DAYS)"),
+        Rule("carts", "updated_at", 30, "D9: quotes (saved orders) untouched for 30 days (carts.KEEP_DAYS)"),
         Rule("ai_calls", "at", _days("RETENTION_LOG_DAYS", CERT_IN_MIN_DAYS, CERT_IN_MIN_DAYS),
              "D9: logs 180 days (CERT-In minimum)"),
     ]

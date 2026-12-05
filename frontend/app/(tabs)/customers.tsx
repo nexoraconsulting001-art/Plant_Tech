@@ -9,7 +9,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { MoreFooter, RowGap } from "@/src/components/paged-list";
-import { Button, EmptyState, ErrorView, LoadingView, Screen, SearchBox, T } from "@/src/components/ui";
+import { Button, EmptyState, ErrorView, Icon, LoadingView, Screen, SearchBox, T } from "@/src/components/ui";
 import { formatCurrency, formatPhone } from "@/src/format";
 import { usePagedList } from "@/src/hooks/usePagedList";
 import { useRefreshOnFocus } from "@/src/hooks/useRefreshOnFocus";
@@ -42,6 +42,11 @@ export default function Customers() {
           <T v="title">{t("Customers")}</T>
           <Button title={t("Add")} icon="account-plus" size="md" onPress={() => router.push("/customers/new")} testID="customers-add" />
         </View>
+        <Pressable onPress={() => router.push("/customers/outstanding")} testID="customers-outstanding" accessibilityRole="button"
+          style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 40 }}>
+          <Icon name="notebook-outline" size={20} color={colors.green} />
+          <T v="bold" color={colors.green}>{t("Who owes money")}</T>
+        </Pressable>
         <SearchBox value={search} onChangeText={setSearch} placeholder={t("Name or phone")} loading={!!term && q.isFetching && !q.isFetchingNextPage}
           testID="customers-search" />
       </View>
@@ -80,6 +85,9 @@ export default function Customers() {
                 <View style={{ alignItems: "flex-end" }}>
                   <T v="bold">{formatCurrency(c.total_purchases)}</T>
                   <T v="caption">{c.purchase_count === 1 ? t("1 visit") : t("{{n}} visits", { n: c.purchase_count })}</T>
+                  {(c.outstanding ?? 0) > 0.004 && (
+                    <T v="caption" color={colors.amberInk} testID={`customer-owes-${c.name}`}>{t("Owes {{amount}}", { amount: formatCurrency(c.outstanding!) })}</T>
+                  )}
                 </View>
               </Pressable>
             )}

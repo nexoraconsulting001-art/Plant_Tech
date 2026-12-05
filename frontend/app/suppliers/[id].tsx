@@ -16,6 +16,7 @@ import { Button, ErrorView, Header, LoadingView, Screen, T } from "@/src/compone
 import { formatCurrency, formatDate, formatPhone, formatQty, plural } from "@/src/format";
 import { colors, radius, spacing } from "@/src/theme";
 import type { Purchase, Supplier } from "@/src/types";
+import { openWhatsApp } from "@/src/whatsapp";
 
 export default function SupplierDetail() {
   const { t } = useTranslation();
@@ -60,7 +61,7 @@ export default function SupplierDetail() {
               <Button title={t("Call")} icon="phone" variant="outline" size="md" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${s.phone}`)} />
               {digits.length >= 10 && (
                 <Button title={t("WhatsApp")} icon="whatsapp" variant="whatsapp" size="md" style={{ flex: 1 }}
-                  onPress={() => Linking.openURL(`https://wa.me/${wa}`)} />
+                  onPress={() => openWhatsApp(wa)} />
               )}
             </View>
           )}

@@ -38,7 +38,7 @@ def _db():
 async def legacy_summary(user, day="", date_from="", date_to="", method="", made_by="", search=""):
     q = {**_filters(user, day, date_from, date_to, method, made_by, search), **LIVE}
     invs = await _db().invoices.find(q, {"_id": 0, "grand_total": 1, "payment_method": 1, "date_key": 1}).to_list(200000)
-    by_method = {"Cash": 0.0, "UPI": 0.0, "Card": 0.0}
+    by_method = {"Cash": 0.0, "UPI": 0.0, "Card": 0.0, "Credit": 0.0}  # Credit since Dec 2026 (no credit bills here)
     by_day: dict[str, dict] = {}
     for i in invs:
         by_method[i.get("payment_method", "Cash")] = by_method.get(i.get("payment_method", "Cash"), 0) + i["grand_total"]
@@ -54,7 +54,7 @@ async def legacy_today(user):
     db = _db()
     invs = await db.invoices.find({**_scope(user), **LIVE, "date_key": date_key()},
                                   {"_id": 0}).sort("created_at", -1).to_list(5000)
-    by_method = {"Cash": 0.0, "UPI": 0.0, "Card": 0.0}
+    by_method = {"Cash": 0.0, "UPI": 0.0, "Card": 0.0, "Credit": 0.0}  # Credit since Dec 2026 (no credit bills here)
     for i in invs:
         by_method[i.get("payment_method", "Cash")] = by_method.get(i.get("payment_method", "Cash"), 0) + i["grand_total"]
     out = {"scope": "shop" if _sees_all(user) else "mine", "date": date_key(),
@@ -88,7 +88,7 @@ async def legacy_sales_report(user, range_="week", on=""):
     invs = await _db().invoices.find({"business_id": user["business_id"], **LIVE, "date_key": {"$in": keys}},
                                      {"_id": 0}).to_list(50000)
     buckets = [0.0] * len(labels)
-    by_method = {"Cash": 0.0, "UPI": 0.0, "Card": 0.0}
+    by_method = {"Cash": 0.0, "UPI": 0.0, "Card": 0.0, "Credit": 0.0}  # Credit since Dec 2026 (no credit bills here)
     sold: dict[str, dict] = {}
     profit = 0.0
     for inv in invs:
@@ -105,6 +105,7 @@ async def legacy_sales_report(user, range_="week", on=""):
             "sales": money(sum(i["grand_total"] for i in invs)), "orders": len(invs),
             "profit": money(profit), "buckets": [{"label": l, "sales": money(v)} for l, v in zip(labels, buckets)],
             "by_method": {k: money(v) for k, v in by_method.items()},
+            "payments": {"total": 0, "by_method": {"Cash": 0, "UPI": 0, "Card": 0}},  # no credit payments here (Dec 2026)
             "items": [{**r, "amount": money(r["amount"])} for r in items],
             "top": [{"name": r["name"], "quantity": r["quantity"]} for r in items[:5]]}
 
@@ -359,7 +360,7 @@ def test_apply_keeps_the_rollups_equal_to_a_rebuild(wired):
             assert shop.post(f"/api/invoices/{o['id']}/cancel", {"reason": "x"}).status_code == 200
     doc = run(_db()[rollups.SALES].find_one({"business_id": bid}))
     assert doc["orders"] == 0 and doc["paise"] == 0 and all(v["paise"] == 0 for v in doc["by_method"].values())
-    assert shop.get("/api/invoices/summary").json() == {"orders": 0, "sales": 0, "by_method": {"Cash": 0, "UPI": 0, "Card": 0},
+    assert shop.get("/api/invoices/summary").json() == {"orders": 0, "sales": 0, "by_method": {"Cash": 0, "UPI": 0, "Card": 0, "Credit": 0},
                                                         "by_day": {}}
     rep = shop.get("/api/reports/sales", params={"range": "day"}).json()
     assert rep["items"] == [] and rep["top"] == [] and rep["sales"] == 0 and rep["profit"] == 0
@@ -401,9 +402,9 @@ def test_read_day_for_the_daily_summary(client, monkeypatch):
     assert run(rollups.read_day(_db(), bid, date_key())) is None  # off: callers read the bills
     monkeypatch.setenv("REPORTS_FROM_ROLLUPS", "1")
     assert run(rollups.read_day(_db(), bid, date_key())) == {"orders": 2, "sales": 35.5,
-                                                             "by_method": {"Cash": 15.5, "UPI": 20, "Card": 0}}
+                                                             "by_method": {"Cash": 15.5, "UPI": 20, "Card": 0, "Credit": 0}}
     assert run(rollups.read_day(_db(), bid, date_key(), wid)) == {"orders": 1, "sales": 15.5,
-                                                                  "by_method": {"Cash": 15.5, "UPI": 0, "Card": 0}}
+                                                                  "by_method": {"Cash": 15.5, "UPI": 0, "Card": 0, "Credit": 0}}
     assert run(rollups.read_day(_db(), bid, "2020-01-01"))["orders"] == 0
 
 
@@ -567,7 +568,7 @@ def test_all_dates_summary_of_a_big_shop_is_fast(client, monkeypatch):
 
     out, took = timed(shop.h)
     assert out["orders"] == 500_000 and out["sales"] == 125_000_000 and len(out["by_day"]) == 2500
-    assert out["by_method"] == {"Cash": 62_500_000, "UPI": 62_500_000, "Card": 0}
+    assert out["by_method"] == {"Cash": 62_500_000, "UPI": 62_500_000, "Card": 0, "Credit": 0}
     assert took < 0.1, f"all-dates summary took {took * 1000:.0f} ms"
     mine, took = timed(wh)
     assert mine["orders"] == 250_000 and mine["by_method"]["UPI"] == 62_500_000 and took < 0.1

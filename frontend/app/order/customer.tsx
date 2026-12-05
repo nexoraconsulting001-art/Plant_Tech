@@ -2,8 +2,9 @@
 // WhatsApp and each customer's history is complete. Search, or add a new one. Picking a customer opens
 // their saved order if they have one (items added earlier, by anyone in the shop): see useStartOrder.
 // With ?change=1 (the "Change" on an order): the items move to the customer picked.
-// Before anything is typed: today's draft orders (owner, 10 Nov 2026), the orders anyone in the shop started today
-// and has not billed (GET /orders/cart/today), newest first; tapping one opens it. Changing an order's customer
+// Before anything is typed: the open quotes (Dec 2026; today's draft orders before), every customer's quote anyone in
+// the shop started and has not billed (GET /orders/cart/open; a server before quotes: today's, /today), newest
+// first; tapping one opens it. Changing an order's customer
 // (?change=1) shows the recent customers instead (the empty search, loaded at most every 30 minutes; each bill moves
 // its customer to the top of it on the phone, afterBill in order.ts). Typed searches go 300 ms after the last key;
 // an overtaken one is cancelled and the last results stay on screen meanwhile.
@@ -14,13 +15,13 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useTranslation } from "react-i18next";
 
-import { apiGet, apiPost } from "@/src/api";
+import { ApiError, apiGet, apiPost } from "@/src/api";
 import { OrderCustomer, useCart } from "@/src/cart-context";
 import { NetStatus } from "@/src/components/net-status";
 import { useToast } from "@/src/components/toast";
 import { Button, Field, Header, Icon, PhoneField, Screen, SearchBox, T } from "@/src/components/ui";
 import { useStartOrder } from "@/src/hooks/useStartOrder";
-import { formatCurrency, formatPhone, formatTime, normalizePhone, plural } from "@/src/format";
+import { formatCurrency, formatDate, formatPhone, normalizePhone, plural } from "@/src/format";
 import { colors, radius, spacing } from "@/src/theme";
 
 const RECENT_FOR_MS = 30 * 60_000;
@@ -54,7 +55,8 @@ export default function OrderCustomerStep() {
     placeholderData: keepPreviousData, enabled: !!q || !!change, // nothing typed on New order: the drafts show instead
     ...(q ? {} : { staleTime: RECENT_FOR_MS, gcTime: RECENT_FOR_MS }) });
   const showDrafts = !change && !q;
-  const drafts = useQuery<Draft[]>({ queryKey: ["drafts-today"], queryFn: ({ signal }) => apiGet("/orders/cart/today", { signal }),
+  const drafts = useQuery<Draft[]>({ queryKey: ["drafts-today"], queryFn: ({ signal }) => apiGet("/orders/cart/open", { signal })
+    .catch((e) => (e instanceof ApiError && (e.status === 404 || e.status === 405) ? apiGet("/orders/cart/today", { signal }) : Promise.reject(e))),
     enabled: !change, staleTime: DRAFTS_FOR_MS });
   const results = found.data ?? [];
   const noMatch = !!q && found.isSuccess && !found.isPlaceholderData && !results.length;
@@ -146,8 +148,8 @@ export default function OrderCustomerStep() {
               </Pressable>
               {noMatch && <T v="small">{t("No customer found with that name or number.")}</T>}
               {showDrafts && drafts.isSuccess && (
-                rows.length > 0 ? <T v="label">{t("Today's draft orders")}</T>
-                  : <T v="small" testID="drafts-none">{t("No draft orders today. Search for the customer above, or add a new one.")}</T>
+                rows.length > 0 ? <T v="label">{t("Open quotes")}</T>
+                  : <T v="small" testID="drafts-none">{t("No open quotes. Search for the customer above, or add a new one.")}</T>
               )}
               {showDrafts && drafts.isLoading && <ActivityIndicator color={colors.green} style={{ marginTop: spacing.md }} />}
               {!showDrafts && !q && !found.isPlaceholderData && results.length > 0 && <T v="label">{t("Recent customers")}</T>}
@@ -167,8 +169,8 @@ export default function OrderCustomerStep() {
                 ) : <T v="small">{formatPhone(c.phone)}</T>}
                 {!!draft && (
                   <T v="caption">{draft.updated_by
-                    ? t("{{name}} at {{time}}", { name: draft.updated_by, time: formatTime(draft.updated_at) })
-                    : formatTime(draft.updated_at)}</T>
+                    ? t("{{name}} · {{time}}", { name: draft.updated_by, time: formatDate(draft.updated_at) })
+                    : formatDate(draft.updated_at)}</T>
                 )}
               </View>
               {!draft && !!c.purchase_count && <T v="caption">{plural(c.purchase_count, "1 order", "{{n}} orders")}</T>}

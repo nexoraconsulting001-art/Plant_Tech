@@ -59,7 +59,7 @@ PARTS = [
     ("categories", "categories", None), ("products", "products", None), ("customers", "customers", None),
     ("invoices", "invoices", None), ("purchases", "purchases", None), ("suppliers", "suppliers", None),
     ("stock_history", "stock_history", None), ("users", "users", USER_FIELDS), ("photos", "uploads", None),
-    ("ai_usage", "ai_usage", None),
+    ("ai_usage", "ai_usage", None), ("customer_ledger", "customer_ledger", None),
 ]
 BILL_COLUMNS = ("invoice_number", "date_key", "created_at", "status", "customer_name", "customer_phone",
                 "payment_method", "subtotal", "discount", "gst_total", "grand_total")

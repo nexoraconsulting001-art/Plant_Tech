@@ -1,7 +1,8 @@
 // UPI: the shop's pay QR with the amount filled in. "Money received" makes the bill.
 // The QR starts with the shop's default UPI ID; "Change" picks another of its UPI IDs (anyone billing may; only the
 // owner edits the list, in Shop details). The UPI ID used is kept on the bill.
-// short=1: the owner already agreed on the Pay screen to sell below the stock count.
+// short=1: the owner already agreed on the Pay screen to sell below the stock count. paid: a part payment (the rest goes
+// on the customer's credit): the QR asks for that much.
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -21,7 +22,7 @@ import { colors, radius, spacing } from "@/src/theme";
 export default function OrderUpi() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { short } = useLocalSearchParams<{ short?: string }>();
+  const { short, paid } = useLocalSearchParams<{ short?: string; paid?: string }>();
   const cart = useCart();
   const bill = useCreateBill();
   const biz = useBusiness();
@@ -30,6 +31,8 @@ export default function OrderUpi() {
   const [chosenId, setChosenId] = useState<string>();
   const [picking, setPicking] = useState(false);
   const upi = list.find((u) => u.id === chosenId) ?? list[0]; // the default until changed
+  const paidNow = paid != null && paid !== "" ? Number(paid) : undefined;
+  const amount = paidNow ?? cart.total;
   const note = cart.customer ? `Bill for ${cart.customer.name}` : ""; // on the customer's payment and the shop's bank statement
 
   return (
@@ -46,9 +49,12 @@ export default function OrderUpi() {
           {!!cart.correcting && <View style={{ alignSelf: "stretch" }}><CorrectionBanner /></View>}
           <T v="body" color={colors.inkSoft} style={{ textAlign: "center" }}>{t("Show this code to the customer to scan with any UPI app.")}</T>
           <View style={{ padding: spacing.lg, borderRadius: radius.xl, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.white }} testID="upi-qr">
-            <QRCode value={upiLink(upi.upi_id, b.name, cart.total, note)} size={240} color={colors.ink} backgroundColor={colors.white} />
+            <QRCode value={upiLink(upi.upi_id, b.name, amount, note)} size={240} color={colors.ink} backgroundColor={colors.white} />
           </View>
-          <T v="amount">{formatCurrency(cart.total)}</T>
+          <T v="amount" testID="upi-amount">{formatCurrency(amount)}</T>
+          {paidNow != null && (
+            <T v="small" color={colors.amberInk}>{t("On credit: {{amount}}", { amount: formatCurrency(Math.round((cart.total - paidNow) * 100) / 100) })}</T>
+          )}
           <View style={{ alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg,
             borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.page }} testID="upi-payee">
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -63,7 +69,7 @@ export default function OrderUpi() {
         </ScrollView>
       )}
       <BottomBar>
-        <Button title={t("Payment received")} icon="check-bold" onPress={() => bill.create("UPI", short === "1", upi?.upi_id)} loading={bill.busy}
+        <Button title={t("Payment received")} icon="check-bold" onPress={() => bill.create("UPI", short === "1", upi?.upi_id, paidNow)} loading={bill.busy}
           disabled={!b || !cart.count} testID="upi-received" />
         <Button title={t("Change payment method")} variant="outline" size="md" onPress={() => router.back()} />
       </BottomBar>

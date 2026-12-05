@@ -353,7 +353,7 @@ def test_migration_puts_shops_with_phones_on_the_schedule(client):
 
 
 def test_summary_text_in_hindi():
-    s = {"sales": 125000, "bills": 1, "by_method": {"Cash": 125000, "UPI": 0, "Card": 0}, "low_stock": 0}
+    s = {"sales": 125000, "bills": 1, "by_method": {"Cash": 125000, "UPI": 0, "Card": 0, "Credit": 0}, "low_stock": 0}
     assert notify.summary_message(s, "en") == ("Today's sales", "₹1,25,000 from 1 bill (Cash ₹1,25,000).")
     assert notify.summary_message(s, "hi") == ("आज की बिक्री", "1 बिल से ₹1,25,000 (नकद ₹1,25,000)।")
 
@@ -363,7 +363,7 @@ def test_summary_uses_the_rollup_when_there_is_one(client, monkeypatch):
         return {"orders": 2, "sales": 750.0, "by_method": {"Cash": 500.0, "Card": 250.0}}
     monkeypatch.setattr(notify.rollups, "read_day", read_day)
     s = _run(notify.day_summary(db_module.state.db, "b1", date_key()))
-    assert s["bills"] == 2 and s["sales"] == 750 and s["by_method"] == {"Cash": 500, "UPI": 0, "Card": 250}
+    assert s["bills"] == 2 and s["sales"] == 750 and s["by_method"] == {"Cash": 500, "UPI": 0, "Card": 250, "Credit": 0}
 
 
 def test_test_notification(client, sent, monkeypatch):

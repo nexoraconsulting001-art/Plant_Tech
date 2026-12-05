@@ -1,7 +1,7 @@
 // Add a worker (name, phone, PIN, what they can do) or change one. A new PIN or switching off
 // logs the worker out on every phone.
 import { useState } from "react";
-import { Linking, View } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -14,6 +14,7 @@ import { BottomBar, Button, Field, Header, LoadingView, PhoneField, Screen, T, T
 import { formatPhone, normalizePhone } from "@/src/format";
 import { colors, radius, spacing } from "@/src/theme";
 import type { Worker } from "@/src/types";
+import { openWhatsApp } from "@/src/whatsapp";
 
 type Perms = Worker["permissions"];
 const DEFAULT: Perms = { sell: true, stock: true, customers: true, reports: false };
@@ -57,7 +58,7 @@ function WorkerForm({ worker }: { worker?: Worker }) {
   function shareLogin(phoneE164: string) {
     const text = t("Your Hara Hisaab login for {{shop}}:\nPhone: {{phone}}\nPIN: {{pin}}\nOpen the Hara Hisaab app and tap Log in.",
       { shop: user?.business?.name ?? "", phone: formatPhone(phoneE164), pin });
-    Linking.openURL(`https://wa.me/${phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`).catch(() => {});
+    openWhatsApp(phoneE164.replace(/\D/g, ""), text).catch(() => {});
   }
 
   async function save(share: boolean) {

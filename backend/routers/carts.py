@@ -1,12 +1,13 @@
-"""Saved orders, one per customer: a worker can start Kavita's order, bill Rahul meanwhile, and Kavita's
-items are still there when anyone in the shop enters her number again. Making her bill or discarding her order
-removes it, and one untouched for 7 days is dropped. New order lists the ones saved today ("today's draft
-orders", GET /today; owner's ask, 10 Nov 2026), for everyone in the shop who can sell.
+"""Quotes (saved orders), one per customer: a worker can start Kavita's quote, bill Rahul meanwhile, and Kavita's
+items are still there when anyone in the shop enters her number again. "Create order" bills it (the quote is then
+emptied) and discarding removes it; one untouched for KEEP_DAYS (30, owner Dec 2026; 7 before) is dropped. New order
+lists the open quotes, every customer's, newest first (GET /open; GET /today, today's only, stays for older apps).
+POST /quote.html prints the quote on the phone as a QUOTATION (the app shares it as a PDF); a quote takes no stock.
 
 A product line's unit is always the product's own (as on the bill), whatever the app sent: older apps send none,
 and the owner may change a product's unit while an order waits. Loose lines keep the unit they were added with.
 
-`saved_at` is a BSON date, so MongoDB's TTL index on it (migration 0104) drops an order 7 days after its last
+`saved_at` is a BSON date, so MongoDB's TTL index on it (migrations 0104, 1104) drops an order KEEP_DAYS after its last
 save; the TTL monitor runs about once a minute, so reading an order also checks its age. `updated_at` stays an ISO
 string, as the previous server version reads and writes it: a rollback runs that version on this data. Drop it
 (read saved_at instead) a release after that version is gone. Orders saved by older versions get saved_at from
@@ -14,17 +15,21 @@ the same migration."""
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 import auth
-from common import now_ist
+import invoice_html
+from common import IST, now_ist
 from db import get_db
 from fast_json import respond
-from units import check_quantity, unit_of
+from units import unit_of
 
 router = APIRouter(prefix="/api/orders/cart", tags=["orders"])
-KEEP_DAYS = 7
-TODAY_MAX = 50  # drafts listed on New order
+KEEP_DAYS = 30
+TODAY_MAX = 50  # drafts listed on New order by apps before quotes
+OPEN_MAX = 200  # open quotes listed on New order
+QUOTE_VALID_DAYS = 7  # printed on the quotation
 CUSTOMER_FIELDS = {"_id": 0, "id": 1, "name": 1, "phone": 1, "purchase_count": 1, "last_purchase_at": 1}
 MAX_QTY = 100_000
 MAX_PRICE = 10_000_000  # a unit price; sales.py and purchases.py use the same caps
@@ -99,13 +104,22 @@ async def today_drafts(user: dict = Depends(auth.require("sell"))):
     """The shop's orders saved since midnight in India and not billed or discarded, newest first: the customer
     (as customers/find gives it, so the app opens the order the usual way), how many lines, the total before GST
     changes (lines at their order price, less the discount) and who saved it last. Erased customers are left out."""
-    db = get_db()
-    bid = user["business_id"]
     midnight = now_ist().replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
-    carts = await (db.carts.find({"business_id": bid, "saved_at": {"$gte": midnight}},
+    return respond(await _listed(get_db(), user["business_id"], {"saved_at": {"$gte": midnight}}, TODAY_MAX))
+
+
+@router.get("/open")
+async def open_quotes(user: dict = Depends(auth.require("sell"))):
+    """Every open quote of the shop (not billed, discarded or expired), newest first, as /today gives them."""
+    since = datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)
+    return respond(await _listed(get_db(), user["business_id"], {"saved_at": {"$gte": since}}, OPEN_MAX))
+
+
+async def _listed(db, bid: str, when: dict, limit: int) -> list[dict]:
+    carts = await (db.carts.find({"business_id": bid, **when},
                                  {"_id": 0, "customer_id": 1, "items": 1, "discount": 1, "updated_at": 1,
                                   "updated_by": 1})
-                   .sort("saved_at", -1).limit(TODAY_MAX).to_list(TODAY_MAX))
+                   .sort("saved_at", -1).limit(limit).to_list(limit))
     ids = [c["customer_id"] for c in carts]
     customers = {c["id"]: c for c in await db.customers.find(
         {"business_id": bid, "id": {"$in": ids}, "erased_at": None}, CUSTOMER_FIELDS).to_list(len(ids) or 1)}
@@ -119,7 +133,44 @@ async def today_drafts(user: dict = Depends(auth.require("sell"))):
         out.append({"customer": customer, "lines": len(items), "total": round(max(0.0, gross - float(c.get("discount") or 0)), 2),
                     "updated_at": _when(c["updated_at"]).isoformat(),
                     "updated_by": (c.get("updated_by") or {}).get("name", "")})
-    return respond(out)
+    return out
+
+
+@router.post("/quote.html", response_class=HTMLResponse)
+async def quote_page(body: CartIn, user: dict = Depends(auth.require("sell"))):
+    """The quote on the phone (as it is now, saved or not yet) as a QUOTATION page: prices as on the quote, GST as a
+    bill would have it, valid for QUOTE_VALID_DAYS. The app prints it to a PDF and shares it."""
+    from routers import sales  # sales imports this module
+    from routers.products import context
+
+    db = get_db()
+    bid = user["business_id"]
+    if not body.items:
+        raise HTTPException(400, "This quote is empty.")
+    customer = await db.customers.find_one({"business_id": bid, "id": body.customer_id}, {"_id": 0})
+    if not customer:
+        raise HTTPException(400, "Customer not found.")
+    c = {"items": [i.model_dump() for i in body.items], "discount": body.discount, "gst_removed": body.gst_removed,
+         "updated_at": datetime.now(timezone.utc).isoformat()}
+    cats, gst_registered = await context(db, bid)
+    ids = [i["product_id"] for i in c["items"] if not i["product_id"].startswith("loose-")]
+    products = {p["id"]: p for p in await db.products.find({"business_id": bid, "id": {"$in": ids}},
+                                                          {"_id": 0}).to_list(len(ids) or 1)}
+    biz = await db.businesses.find_one({"id": bid}, {"_id": 0}) or {}
+    lines = []
+    for i in c["items"]:
+        p = products.get(i["product_id"])
+        cat = cats.get(p.get("category_id")) if p else None
+        rate = (cat or {}).get("gst_percent", 0) if gst_registered and not c.get("gst_removed") else 0
+        lines.append({"product_id": p["id"] if p else None, "name": i["name"], "quantity": i["quantity"],
+                      "unit": unit_of(p.get("unit")) if p else unit_of(i.get("unit")), "price": i["price"], "gst_percent": rate})
+    updated = _when(c["updated_at"])
+    quote = {"items": lines, **sales.price_lines(lines, float(c.get("discount") or 0)),
+             "invoice_number": f"Q-{updated.astimezone(IST):%d%m}-{customer.get('phone', '')[-4:]}", "created_at": updated.isoformat(),
+             "customer_name": customer.get("name", ""), "customer_phone": customer.get("phone", ""),
+             "customer_address": customer.get("address", ""), "gst_removed": bool(c.get("gst_removed"))}
+    until = (updated + timedelta(days=QUOTE_VALID_DAYS)).isoformat()
+    return HTMLResponse(invoice_html.render(quote, biz, public=False, logo_src=await sales._logo_src(biz), quote_until=until))
 
 
 @router.put("")
@@ -132,7 +183,6 @@ async def save_cart(body: CartIn, user: dict = Depends(auth.require("sell"))):
     units = await _product_units(db, user["business_id"], [i.product_id for i in body.items])
     for i in body.items:
         i.unit = units.get(i.product_id) or unit_of(i.unit)  # a deleted product keeps what the app sent
-        check_quantity(i.unit, i.quantity, i.name)
     now = datetime.now(timezone.utc)
     doc = {"business_id": user["business_id"], "customer_id": body.customer_id,
            "items": [i.model_dump() for i in body.items], "discount": body.discount, "gst_removed": body.gst_removed,

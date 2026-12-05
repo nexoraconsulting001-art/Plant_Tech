@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 
 from pymongo import UpdateOne
 
-KEEP_DAYS = 7  # = routers.carts.KEEP_DAYS
+from routers.carts import KEEP_DAYS  # 7 when this ran on QA and production; 30 since Dec 2026 (1104)
+
 BATCH = 500
 
 

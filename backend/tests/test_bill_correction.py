@@ -230,7 +230,7 @@ def test_correction_stays_on_the_day_of_the_sale(client):
     assert new["created_at"] > sold.isoformat()  # when the corrected bill was made
 
     assert shop.get(f"/api/invoices/summary?day={monday}").json() == {
-        "orders": 1, "sales": 400, "by_method": {"Cash": 400, "UPI": 0, "Card": 0}, "by_day": {monday: {"orders": 1, "sales": 400}}}
+        "orders": 1, "sales": 400, "by_method": {"Cash": 400, "UPI": 0, "Card": 0, "Credit": 0}, "by_day": {monday: {"orders": 1, "sales": 400}}}
     assert shop.get(f"/api/invoices/summary?day={today}").json()["orders"] == 0
     assert shop.get("/api/dashboard/today").json()["sales"] == 0
     report = shop.get(f"/api/reports/sales?range=day&date={monday}").json()

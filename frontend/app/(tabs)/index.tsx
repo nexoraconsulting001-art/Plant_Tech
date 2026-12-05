@@ -16,12 +16,13 @@ import { Badge, Card, EmptyState, ErrorView, Icon, Screen, SectionTitle, T, Thum
 import { BrandIcon } from "@/src/components/brand";
 import { formatCurrency, formatQtyUnit } from "@/src/format";
 import { useRefreshOnFocus } from "@/src/hooks/useRefreshOnFocus";
+import { Method, methodIcon, METHODS } from "@/src/payments";
 import { colors, radius, spacing } from "@/src/theme";
 
 type Below = { id: string; name: string; stock: number; unit: string };
 type Low = Below & { min_stock: number };
 type Today = {
-  scope: "shop" | "mine"; sales: number; orders: number; by_method: Record<"Cash" | "UPI" | "Card", number>; recent: OrderSummary[];
+  scope: "shop" | "mine"; sales: number; orders: number; by_method: Partial<Record<Method, number>>; recent: OrderSummary[];
   below_zero?: Below[]; below_zero_count?: number; // owner only
   low_stock?: Low[]; low_stock_count?: number; out_of_stock_count?: number; // owner only (servers before this: missing)
 };
@@ -90,12 +91,12 @@ export default function Home() {
             <T v="amount" testID="home-sales">{formatCurrency(d.sales)}</T>
             {/* One row per payment type: full amounts at any screen width, nothing cut off. */}
             <View style={{ borderRadius: radius.md, backgroundColor: colors.page, paddingHorizontal: spacing.lg }}>
-              {(["Cash", "UPI", "Card"] as const).map((m, i) => (
+              {METHODS.filter((m) => m !== "Credit" || (d.by_method.Credit ?? 0) > 0.004).map((m, i) => (
                 <View key={m} style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48,
                   borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
-                  <Icon name={m === "Cash" ? "cash" : m === "UPI" ? "qrcode" : "credit-card-outline"} size={22} color={colors.inkSoft} />
+                  <Icon name={methodIcon(m)} size={22} color={colors.inkSoft} />
                   <T v="bold" style={{ flex: 1 }}>{t(m)}</T>
-                  <T v="number" style={{ fontSize: 20 }}>{formatCurrency(d.by_method[m])}</T>
+                  <T v="number" style={{ fontSize: 20 }}>{formatCurrency(d.by_method[m] ?? 0)}</T>
                 </View>
               ))}
             </View>

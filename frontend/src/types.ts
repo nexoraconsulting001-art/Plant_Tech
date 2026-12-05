@@ -38,7 +38,8 @@ export type Invoice = {
   id: string; invoice_number: string; items: InvoiceLine[];
   subtotal: number; discount: number; grand_total: number;
   gst_breakup: { rate: number; taxable: number; tax: number }[]; gst_total: number;
-  payment_method: "Cash" | "UPI" | "Card"; customer_id: string | null; customer_name: string; customer_phone: string;
+  payment_method: "Cash" | "UPI" | "Card" | "Credit"; customer_id: string | null; customer_name: string; customer_phone: string;
+  paid_amount?: number; credit_amount?: number; // part or all on credit (none when paid in full)
   customer_address?: string; // as it was when billed; none on bills made before addresses were kept
   upi_id?: string; // UPI bills: the shop's UPI ID it was paid to
   shop?: { name: string; address: string; phone: string }; // the shop today (single bill only)
@@ -57,6 +58,14 @@ export type BillRef = { id: string; invoice_number: string };
 export type Customer = {
   id: string; name: string; phone: string; email: string; address: string; notes: string;
   total_purchases: number; purchase_count: number; last_purchase_at?: string; created_at: string;
+  outstanding?: number; // what the customer owes (credit); below 0: the shop owes them (an advance)
+};
+
+// One change to what a customer owes: a credit bill (+), a payment (-), the opening balance, a cancelled or corrected
+// bill taking its credit back (-). balance = what they owed after it.
+export type LedgerEntry = {
+  id: string; type: "opening" | "sale" | "payment" | "cancel" | "correct"; amount: number; balance: number; created_at: string;
+  bill?: BillRef; method?: "Cash" | "UPI" | "Card"; note?: string; by?: { id: string; name: string };
 };
 
 export type Supplier = {

@@ -258,18 +258,18 @@ export function Segmented<V extends string>({ options, value, onChange }: {
   );
 }
 
-// How many: − / + buttons, and the number itself can be typed (number pad for pieces, decimals for kg,
-// litre, metre). A typed amount is rounded to the unit and kept between min and max (never above MAX_QTY);
+// How many: − / + buttons, and the number itself can be typed, decimals too (1.5 of any unit; decimals={false}
+// for a whole-number count). A typed amount is rounded to 3 decimals and kept between min and max (never above MAX_QTY);
 // one over the max shows amber until the field is left, then snaps to the max. onLimit is told when + is
 // pressed at the max or a bigger number was typed (the screen says why, e.g. "Only 3 in stock").
-export function Stepper({ value, onChange, min = 1, max = 9999, decimals, unit, onLimit, testID }: {
+export function Stepper({ value, onChange, min = 1, max = 9999, decimals = true, unit, onLimit, testID }: {
   value: number; onChange: (v: number) => void; min?: number; max?: number; decimals?: boolean; unit?: string; onLimit?: () => void;
   testID?: string;
 }) {
   const { t } = useTranslation();
   const [text, setText] = useState<string | null>(null); // what is being typed; null when not typing
   const top = Math.min(max, MAX_QTY);
-  const fit = (n: number) => Math.max(min, Math.min(decimals ? top : Math.floor(top), roundQty(n, !decimals)));
+  const fit = (n: number) => Math.max(min, Math.min(decimals ? top : Math.floor(top), (decimals ? roundQty(n) : Math.round(n))));
   const step = (n: number) => {
     setText(null);
     onChange(fit(n));

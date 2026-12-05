@@ -3,10 +3,10 @@
 import { t } from "i18next";
 
 import { formatQty, formatQtyUnit } from "@/src/format";
-import { wholeUnit } from "@/src/units";
+import { measuredUnit } from "@/src/units";
 
 // "3" for pieces (the name says what), "2.5 kg" for weight, volume and length
-export const stockQty = (n: number, unit?: string | null) => (wholeUnit(unit) ? formatQty(n) : formatQtyUnit(n, unit));
+export const stockQty = (n: number, unit?: string | null) => (measuredUnit(unit) ? formatQtyUnit(n, unit) : formatQty(n));
 
 // For the owner: "Only 3 Rose in stock. Stock will go to -2."
 export function shortWarning(name: string, stock: number, want: number, unit?: string | null): string {

@@ -39,7 +39,7 @@ import push
 import rollups
 from common import IST, date_key, money, now_ist
 from invoice_html import inr
-from units import short, unit_of
+from units import qty_text, short, unit_of
 
 log = logging.getLogger(__name__)
 
@@ -77,7 +77,7 @@ async def mark_sent(db, key: str):
 
 
 def _qty(n: float, unit: str | None) -> str:
-    return f"{round(float(n), 3):g} {short(unit_of(unit))}"
+    return f"{qty_text(n)} {short(unit_of(unit))}"
 
 
 # ---- stock
@@ -148,13 +148,18 @@ async def _bill_totals(db, business_id: str, day: str) -> dict:
                        "in": {"$cond": [{"$eq": ["$$m", ""]}, "Cash", "$$m"]}}}
     cursor = db.invoices.aggregate([
         {"$match": {"business_id": business_id, "date_key": day, "status": {"$ne": "Cancelled"}}},
-        {"$group": {"_id": method, "sales": {"$sum": "$grand_total"}, "bills": {"$sum": 1}}},
+        {"$group": {"_id": method, "sales": {"$sum": "$grand_total"}, "bills": {"$sum": 1},
+                    "credit": {"$sum": {"$ifNull": ["$credit_amount", 0]}}}},
     ])
     if inspect.isawaitable(cursor):  # PyMongo's async client (the in-memory test database returns the cursor)
         cursor = await cursor
     rows = await cursor.to_list(None)
-    return {"bills": sum(r["bills"] for r in rows), "sales": sum(r["sales"] for r in rows),
-            "by_method": {r["_id"]: r["sales"] for r in rows}}
+    by_method: dict[str, float] = {}
+    for r in rows:  # the paid part under its method, the credit part under Credit (as in rollups)
+        parts = rollups.method_parts({"grand_total": r["sales"], "credit_amount": r.get("credit", 0), "payment_method": r["_id"]})
+        for m, paise in parts.items():
+            by_method[m] = by_method.get(m, 0) + paise / 100
+    return {"bills": sum(r["bills"] for r in rows), "sales": sum(r["sales"] for r in rows), "by_method": by_method}
 
 
 async def day_summary(db, business_id: str, day: str) -> dict:
@@ -162,7 +167,7 @@ async def day_summary(db, business_id: str, day: str) -> dict:
     totals = await rollups.read_day(db, business_id, day)
     if totals is None:
         totals = await _bill_totals(db, business_id, day)
-    by_method = {"Cash": 0.0, "UPI": 0.0, "Card": 0.0}
+    by_method = {"Cash": 0.0, "UPI": 0.0, "Card": 0.0, "Credit": 0.0}
     for m, v in (totals.get("by_method") or {}).items():
         by_method[m] = by_method.get(m, 0) + ((v.get("sales") or 0) if isinstance(v, dict) else (v or 0))
     low = await db.products.count_documents({
@@ -173,7 +178,7 @@ async def day_summary(db, business_id: str, day: str) -> dict:
             "by_method": {k: money(v) for k, v in by_method.items()}, "low_stock": low}
 
 
-METHOD_HI = {"Cash": "नकद", "UPI": "UPI", "Card": "कार्ड"}
+METHOD_HI = {"Cash": "नकद", "UPI": "UPI", "Card": "कार्ड", "Credit": "उधार"}
 
 
 def summary_message(s: dict, lang: str) -> tuple[str, str]:

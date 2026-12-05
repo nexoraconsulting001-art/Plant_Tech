@@ -1,4 +1,5 @@
-// A customer: start an order for them, call or WhatsApp them, their address, what they've bought. Edit in the header.
+// A customer: start an order for them, call or WhatsApp them, what they owe (credit), their address, what they've
+// bought. Edit in the header.
 import { useState } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -7,16 +8,19 @@ import { useTranslation } from "react-i18next";
 
 import { apiGet } from "@/src/api";
 import { useAuth } from "@/src/auth";
+import { CustomerCredit } from "@/src/components/customer-credit";
 import { Button, ErrorView, Header, Icon, LoadingView, Screen, T } from "@/src/components/ui";
 import { formatCurrency, formatDate, formatPhone, formatQty } from "@/src/format";
 import { useStartOrder } from "@/src/hooks/useStartOrder";
 import { colors, radius, spacing, touch } from "@/src/theme";
 import type { Customer, Invoice } from "@/src/types";
+import { openWhatsApp } from "@/src/whatsapp";
 
 type PastBill = {
   id: string; invoice_number: string; grand_total: number; created_at: string; payment_method?: Invoice["payment_method"];
   items: { name: string; quantity: number }[];
   status?: Invoice["status"]; // a cancelled bill is listed greyed; it is not in the customer's totals
+  credit_amount?: number; // part or all on credit
 };
 const off = (b: PastBill) => b.status === "Cancelled";
 
@@ -67,7 +71,7 @@ export default function CustomerDetail() {
             <View style={{ flexDirection: "row", gap: spacing.md }}>
               <Button title={t("Call")} icon="phone" variant="outline" size="md" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${c.phone}`)} />
               <Button title={t("WhatsApp")} icon="whatsapp" variant="whatsapp" size="md" style={{ flex: 1 }}
-                onPress={() => Linking.openURL(`https://wa.me/${digits}`)} />
+                onPress={() => openWhatsApp(digits)} />
             </View>
           )}
           <View style={{ flexDirection: "row", gap: spacing.md }}>
@@ -80,6 +84,7 @@ export default function CustomerDetail() {
               <T v="title">{c.purchase_count}</T>
             </View>
           </View>
+          <CustomerCredit id={c.id} name={c.name} />
           {c.address ? (
             <View style={{ flexDirection: "row", gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line }}
               testID="customer-address">
@@ -112,7 +117,8 @@ export default function CustomerDetail() {
                     {formatCurrency(b.grand_total)}
                   </T>
                   <T v="caption" testID={`customer-bill-${b.invoice_number}`} color={off(b) ? colors.red : undefined}>
-                    {[b.invoice_number, off(b) ? t("Cancelled") : b.payment_method ? t(b.payment_method) : ""].filter(Boolean).join(" · ")}
+                    {[b.invoice_number, off(b) ? t("Cancelled") : b.credit_amount && b.payment_method !== "Credit"
+                      ? t("{{method}} + credit", { method: t(b.payment_method ?? "Cash") }) : b.payment_method ? t(b.payment_method) : ""].filter(Boolean).join(" · ")}
                   </T>
                 </View>
               </Pressable>

@@ -1,4 +1,6 @@
-// The order: change how many, the price for this customer, remove, discount, then take payment.
+// The customer's quote (Dec 2026: the saved order is now called a quote): change how many, the price for this
+// customer, remove, discount; "Share quote" sends it on WhatsApp or as a QUOTATION PDF; "Create order" goes to
+// payment (credit too) and makes the bill, which empties the quote. Correcting a bill keeps "Order".
 // A changed price shows the shop's price struck through; once billed nothing can be changed.
 // More than the stock count: the owner may (a warning shows what the stock will go to), an employee may not.
 // Correcting a bill: a banner says which; a bill from before every bill had a customer asks for one first.
@@ -9,15 +11,18 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/src/auth";
+import { useBusiness } from "@/src/business";
+import { choose } from "@/src/confirm";
 import { CartItem, isLoose, useCart } from "@/src/cart-context";
 import { NetStatus } from "@/src/components/net-status";
 import { CorrectionBanner, DiscardOrder, OrderCustomerBar } from "@/src/components/order-customer";
 import { useToast } from "@/src/components/toast";
 import { BottomBar, Button, EmptyState, Field, Header, Icon, MAX_FONT_SCALE, Screen, Stepper, T, Thumb, Toggle } from "@/src/components/ui";
 import { formatCurrency, plural } from "@/src/format";
+import { shareQuotePdf, shareQuoteWhatsApp } from "@/src/quote";
 import { askOwner, shortWarning } from "@/src/stock";
 import { colors, fonts, radius, spacing } from "@/src/theme";
-import { MAX_QTY, unitLabel, unitShort, wholeUnit } from "@/src/units";
+import { MAX_QTY, measuredUnit, unitLabel, unitShort } from "@/src/units";
 
 export default function OrderCart() {
   const { t } = useTranslation();
@@ -26,11 +31,32 @@ export default function OrderCart() {
   const { isOwner } = useAuth();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/order/scan"));
   const pickCustomer = () => router.push({ pathname: "/order/customer", params: { change: "1" } });
+  const toast = useToast();
+  const biz = useBusiness();
+  const [sharing, setSharing] = useState(false);
+  const title = cart.correcting ? t("Order") : t("Quote");
+
+  async function share() {
+    if (!cart.customer || sharing) return;
+    const how = await choose(t("Share quote"), t("Send {{name}} this quote on WhatsApp, or share it as a PDF.", { name: cart.customer.name }),
+      t("WhatsApp"), t("PDF"));
+    if (!how) return;
+    const q = { customer: cart.customer, items: cart.items, discount: cart.discount, gstRemoved: cart.gstRemoved, total: cart.total };
+    setSharing(true);
+    try {
+      if (how === "yes") await shareQuoteWhatsApp(q, biz.data?.name ?? "");
+      else await shareQuotePdf(q);
+    } catch (e: any) {
+      toast.show(e.message, "error");
+    } finally {
+      setSharing(false);
+    }
+  }
 
   if (!cart.items.length) {
     return (
       <Screen bg={colors.surface}>
-        <Header title={t("Order")} onBack={back} right={<DiscardOrder />} />
+        <Header title={title} onBack={back} right={<DiscardOrder />} />
         {!!cart.correcting && <View style={{ padding: spacing.lg, paddingBottom: 0 }}><CorrectionBanner /></View>}
         <EmptyState icon="cart-outline" title={t("Nothing in this order yet")}
           action={<Button title={t("Add items")} icon="camera" onPress={() => router.replace("/order/scan")} />} />
@@ -40,7 +66,7 @@ export default function OrderCart() {
 
   return (
     <Screen bg={colors.surface}>
-      <Header title={`${t("Order")} · ${plural(cart.count, "1 item", "{{n}} items")}`} onBack={back} right={<DiscardOrder />} />
+      <Header title={`${title} · ${plural(cart.count, "1 item", "{{n}} items")}`} onBack={back} right={<DiscardOrder />} />
       <KeyboardAwareScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }} bottomOffset={24}>
         <NetStatus />
         <CorrectionBanner />
@@ -75,7 +101,14 @@ export default function OrderCart() {
           </View>
           <T v="amount" testID="cart-total">{formatCurrency(cart.total)}</T>
         </View>
-        <Button title={t("Take payment")} icon="cash-register" onPress={() => (cart.customer ? router.push("/order/pay") : pickCustomer())} testID="cart-pay" />
+        <View style={{ flexDirection: "row", gap: spacing.md }}>
+          {!cart.correcting && !!cart.customer && (
+            <Button title={t("Share quote")} icon="share-variant-outline" variant="outline" style={{ flex: 1 }} onPress={share} loading={sharing}
+              testID="cart-share-quote" />
+          )}
+          <Button title={cart.correcting ? t("Take payment") : t("Create order")} icon="cash-register" style={{ flex: 1.3 }}
+            onPress={() => (cart.customer ? router.push("/order/pay") : pickCustomer())} testID="cart-pay" />
+        </View>
       </BottomBar>
     </Screen>
   );
@@ -89,7 +122,7 @@ function Line({ it }: { it: CartItem }) {
   const loose = isLoose(it.product_id);
   const shop = it.list_price ?? it.price;
   const changed = !loose && Math.abs(it.price - shop) > 0.004;
-  const whole = wholeUnit(it.unit);
+  const measured = measuredUnit(it.unit);
   const stock = !loose && it.stock != null ? it.stock : null; // when it was added; the Pay screen checks again
   const short = stock != null && it.quantity > stock + 1e-9;
   const max = stock == null || isOwner ? MAX_QTY : Math.max(stock, 0);
@@ -105,7 +138,7 @@ function Line({ it }: { it: CartItem }) {
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
         <View style={{ flex: 1 }}>
-          <T v="label">{whole ? t("Price each") : t("Price per {{unit}}", { unit: unitShort(it.unit) })}</T>
+          <T v="label">{measured ? t("Price per {{unit}}", { unit: unitShort(it.unit) }) : t("Price each")}</T>
           {changed && (
             <T v="small" testID={`cart-shop-price-${it.name}`}>
               {t("Shop price")} <T v="small" style={{ textDecorationLine: "line-through" }}>{formatCurrency(shop)}</T>
@@ -120,7 +153,7 @@ function Line({ it }: { it: CartItem }) {
           <Icon name="trash-can-outline" size={24} color={colors.red} />
           <T v="bold" color={colors.red}>{t("Remove")}</T>
         </Pressable>
-        <Stepper value={it.quantity} min={0} max={max} decimals={!whole} unit={unitLabel(it.unit)}
+        <Stepper value={it.quantity} min={0} max={max} unit={unitLabel(it.unit)}
           onChange={(q) => cart.setQuantity(it.product_id, q)} testID={`cart-qty-${it.name}`}
           onLimit={stock != null && !isOwner ? () => toast.show(askOwner(it.name, stock, it.unit), "error") : undefined} />
       </View>

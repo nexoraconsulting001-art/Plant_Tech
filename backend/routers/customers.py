@@ -185,7 +185,7 @@ async def find(q: str = "", user: dict = Depends(auth.require("sell", "customers
     customers are left out."""
     db = get_db()
     bid = user["business_id"]
-    fields = {"_id": 0, "id": 1, "name": 1, "phone": 1, "purchase_count": 1, "last_purchase_at": 1}
+    fields = {"_id": 0, "id": 1, "name": 1, "phone": 1, "purchase_count": 1, "last_purchase_at": 1, "outstanding": 1}
     live = {"business_id": bid, "erased_at": None}
     if not q.strip():
         return respond(await db.customers.find(live, fields).sort("last_purchase_at", -1).limit(FIND_MAX)
@@ -293,6 +293,7 @@ async def get_customer(customer_id: str, user: dict = Depends(auth.require("cust
         raise HTTPException(404, "Customer not found.")
     bills = await db.invoices.find({"business_id": user["business_id"], "customer_id": customer_id},
                                    {"_id": 0, "id": 1, "invoice_number": 1, "grand_total": 1, "created_at": 1,
-                                    "payment_method": 1, "status": 1, "replaced_by": 1, "items.name": 1, "items.quantity": 1}
+                                    "payment_method": 1, "status": 1, "replaced_by": 1, "items.name": 1, "items.quantity": 1,
+                                    "paid_amount": 1, "credit_amount": 1}
                                    ).sort("created_at", -1).to_list(200)
-    return {**c, "invoices": bills}
+    return {**c, "outstanding": c.get("outstanding") or 0, "invoices": bills}

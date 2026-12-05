@@ -27,6 +27,7 @@ from common import IST, csv_text, date_key, money, now_ist
 from db import get_db
 from fast_json import respond
 from routers.exports import _download
+from routers.ledger import payments_received
 from routers.sales import DATE, LIVE, _filters, _scope, _sees_all, _summary, date_q, method_q
 from units import DECIMAL_UNITS, unit_of
 
@@ -75,13 +76,22 @@ class _Totals:
                 "by_day": {d: {"orders": o, "sales": rollups.rupees(p)} for d, (o, p) in sorted(self.by_day.items())}}
 
 
+def _method_of(q: dict) -> str | None:
+    """The payment method a sales._filters filter picks (Credit: every bill with a credit part)."""
+    return q.get("payment_method") or ("Credit" if "credit_amount" in q else None)
+
+
 async def _totals_from_bills(db, q: dict) -> _Totals:
+    """With a payment method filter, sales are that method's part of each bill (as in the rollups)."""
     t = _Totals()
+    method = _method_of(q)
     pipeline = [{"$match": q}, {"$group": {"_id": {"d": "$date_key", "m": {"$ifNull": ["$payment_method", "Cash"]}},
-                                           "orders": {"$sum": 1}, "sales": {"$sum": "$grand_total"}}}]
+                                           "orders": {"$sum": 1}, "sales": {"$sum": "$grand_total"},
+                                           "credit": {"$sum": {"$ifNull": ["$credit_amount", 0]}}}}]
     async for g in await rollups.aggregate(db.invoices, pipeline):
+        parts = rollups.method_parts({"grand_total": g["sales"], "credit_amount": g["credit"], "payment_method": g["_id"]["m"]})
         paise = round(g["sales"] * 100)  # bill totals are whole paise, so their sum is too
-        t.add(g["_id"]["d"], g["orders"], paise, {g["_id"]["m"]: paise})
+        t.add(g["_id"]["d"], g["orders"], parts.get(method, 0) if method else paise, parts)
     return t
 
 
@@ -89,7 +99,7 @@ async def _totals_from_rollups(db, business_id: str, q: dict) -> _Totals:
     """The same totals as _totals_from_bills for a filter of sales._filters (without a search)."""
     days = q.get("date_key") or {}
     first, last = (days, days) if isinstance(days, str) else (days.get("$gte", ""), days.get("$lte", ""))
-    user, method = q.get("created_by.id"), q.get("payment_method")
+    user, method = q.get("created_by.id"), _method_of(q)
     path = ".".join(p for p in (f"by_user.{rollups.field(user)}" if user else "",
                                 f"by_method.{rollups.field(method)}" if method else "") if p)
     t = _Totals()
@@ -223,6 +233,7 @@ async def _sales(db, business_id: str, range: str, anchor: date) -> dict:  # noq
     return {"range": range, "start": keys[0], "end": keys[-1], "sales": rollups.rupees(paise), "orders": orders,
             "profit": money(profit), "buckets": [{"label": l, "sales": rollups.rupees(v)} for l, v in zip(labels, buckets)],
             "by_method": {k: rollups.rupees(v) for k, v in by_method.items()},
+            "payments": await payments_received(db, business_id, keys[0], keys[-1]),  # from customers who owed
             "items": [{**r, "amount": rollups.rupees(r["amount"])} for r in items],  # every item sold in the period
             "top": [{"name": r["name"], "quantity": r["quantity"]} for r in items[:5]]}  # for app versions before 'items'
 
@@ -298,9 +309,9 @@ async def employees_report(range: Literal["day", "week", "month"] = "day",  # no
 EXPORT_MAX_BILLS = 20_000
 EXPORT_BILL_FIELDS = {"_id": 0, "invoice_number": 1, "date_key": 1, "created_at": 1, "status": 1, "customer_name": 1,
                       "customer_phone": 1, "payment_method": 1, "subtotal": 1, "discount": 1, "gst_total": 1,
-                      "grand_total": 1, "created_by": 1}
+                      "grand_total": 1, "created_by": 1, "paid_amount": 1, "credit_amount": 1}
 BILL_HEADERS = ["Bill", "Date", "Time", "Customer", "Phone", "Payment", "Items total", "Discount", "GST", "Total",
-                "Status", "Billed by"]
+                "Status", "Billed by", "Paid now", "On credit"]
 BILL_TEXT = {3, 11}  # columns typed by a person: written as text, never as a formula
 
 
@@ -313,7 +324,26 @@ def _bill_row(b: dict) -> list:
     return [b.get("invoice_number", ""), b.get("date_key", ""), time, b.get("customer_name") or "",
             b.get("customer_phone") or "", b.get("payment_method") or "", money(b.get("subtotal") or 0),
             money(b.get("discount") or 0), money(b.get("gst_total") or 0), money(b.get("grand_total") or 0),
-            b.get("status") or "Paid", (b.get("created_by") or {}).get("name", "")]
+            b.get("status") or "Paid", (b.get("created_by") or {}).get("name", ""),
+            money(b["paid_amount"] if b.get("credit_amount") else b.get("grand_total") or 0), money(b.get("credit_amount") or 0)]
+
+
+PAYMENT_HEADERS = ["Date", "Time", "Customer", "Method", "Amount", "Note", "Received by"]
+
+
+async def _payment_rows(db, business_id: str, first: str, last: str) -> list[list]:
+    entries = await db.customer_ledger.find(
+        {"business_id": business_id, "type": "payment", "date_key": {"$gte": first, "$lte": last}},
+        {"_id": 0}).sort("created_at", 1).to_list(EXPORT_MAX_BILLS)
+    ids = list({e["customer_id"] for e in entries})
+    names = {c["id"]: c.get("name", "") for c in await db.customers.find(
+        {"business_id": business_id, "id": {"$in": ids}}, {"_id": 0, "id": 1, "name": 1}).to_list(len(ids) or 1)}
+    rows = []
+    for e in entries:
+        at = datetime.fromisoformat(e["created_at"]).astimezone(IST).strftime("%H:%M")
+        rows.append([e["date_key"], at, names.get(e["customer_id"], ""), e.get("method") or "", money(-e["amount"]),
+                     e.get("note") or "", (e.get("by") or {}).get("name", "")])
+    return rows
 
 
 def _csv(rows: list[list]) -> bytes:
@@ -325,8 +355,8 @@ def _csv(rows: list[list]) -> bytes:
     return buf.getvalue().encode("utf-8-sig")  # a BOM, so Excel reads Hindi names
 
 
-def _xlsx(shop: str, report: dict, rows: list[list]) -> bytes:
-    """Summary, Bills and Items sheets. Text goes in with write_string (a name starting with = stays text)."""
+def _xlsx(shop: str, report: dict, rows: list[list], payments: list[list] | None = None) -> bytes:
+    """Summary, Bills, Items and Payments sheets. Text goes in with write_string (a name starting with = stays text)."""
     import xlsxwriter
 
     buf = io.BytesIO()
@@ -343,7 +373,9 @@ def _xlsx(shop: str, report: dict, rows: list[list]) -> bytes:
     summary.set_column(0, 0, 22), summary.set_column(1, 1, 16)
     lines = [("Shop", shop), ("From", report["start"]), ("To", report["end"]), ("Orders", report["orders"]),
              ("Sales", report["sales"]), ("Estimated profit", report["profit"]),
-             *((f"Paid by {m}", v) for m, v in report["by_method"].items())]
+             *((f"Paid by {m}", v) for m, v in report["by_method"].items()),
+             ("Payments received", report["payments"]["total"]),
+             *((f"Payments by {m}", v) for m, v in report["payments"]["by_method"].items())]
     for r, (k, v) in enumerate(lines):
         put(summary, r, 0, k, bold)
         put(summary, r, 1, v, None if k == "Orders" else rupees)
@@ -363,6 +395,14 @@ def _xlsx(shop: str, report: dict, rows: list[list]) -> bytes:
         items.write_number(r, 1, it["quantity"])
         put(items, r, 2, it["amount"])
     items.set_column(0, 0, 28), items.set_column(1, 2, 12), items.freeze_panes(1, 0)
+    paid = wb.add_worksheet("Payments")  # money received from customers who bought on credit
+    for c, h in enumerate(PAYMENT_HEADERS):
+        put(paid, 0, c, h, bold)
+    for r, row in enumerate(payments or [], 1):
+        for c, v in enumerate(row):
+            put(paid, r, c, v)
+    paid.set_column(0, 1, 12), paid.set_column(2, 2, 22), paid.set_column(3, 4, 12), paid.set_column(5, 6, 22)
+    paid.freeze_panes(1, 0)
     wb.close()
     return buf.getvalue()
 
@@ -387,6 +427,6 @@ async def sales_export(range: Literal["day", "week", "month"] = "day",  # noqa: 
     if format == "csv":
         return _download(_csv(rows), f"{name}.csv", "text/csv; charset=utf-8")
     shop = (await db.businesses.find_one({"id": bid}, {"_id": 0, "name": 1}) or {}).get("name", "")
-    return _download(_xlsx(shop, report, rows), f"{name}.xlsx",
+    return _download(_xlsx(shop, report, rows, await _payment_rows(db, bid, report["start"], report["end"])), f"{name}.xlsx",
                      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 

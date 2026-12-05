@@ -9,7 +9,8 @@ import type { BillRef } from "@/src/types";
 
 export type OrderSummary = {
   id: string; invoice_number: string; customer_name: string; customer_phone: string; grand_total: number;
-  payment_method: "Cash" | "UPI" | "Card"; created_at: string; created_by?: { id: string; name: string }; items_count: number;
+  payment_method: "Cash" | "UPI" | "Card" | "Credit"; created_at: string; created_by?: { id: string; name: string }; items_count: number;
+  credit_amount?: number; paid_amount?: number; // part or all on credit
   status?: "Paid" | "Cancelled"; replaced_by?: BillRef | null; // none from servers before corrections existed
 };
 
@@ -22,7 +23,7 @@ export function OrderRow({ o, showBy }: { o: OrderSummary; showBy?: boolean }) {
   const meta = [
     n === 1 ? t("1 item") : t("{{n}} items", { n: formatQty(n) }),
     formatTime(o.created_at),
-    t(o.payment_method),
+    o.credit_amount && o.payment_method !== "Credit" ? t("{{method}} + credit", { method: t(o.payment_method) }) : t(o.payment_method),
     showBy && o.created_by?.name ? t("by {{name}}", { name: o.created_by.name }) : "",
   ].filter(Boolean).join(" · ");
   const cancelled = o.status === "Cancelled";

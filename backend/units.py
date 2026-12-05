@@ -1,13 +1,12 @@
 """The unit a product is sold in (the app's src/units.ts has the same list).
 
-Pieces and packs are counted in whole numbers; weight, volume and length may be 1.5. Plants are always
-pieces: a product in a plant category is saved as "pcs" whatever was asked. Products saved before units
-existed have none and count as "pcs".
+Every unit takes decimals (owner, Dec 2026: 1.5 pieces too; quantities keep 3 decimals). Pieces and packs are
+counted (10 pcs = 10 items); weight, volume and length are measured (1.5 kg = 1 item). Plants are always pieces:
+a product in a plant category is saved as "pcs" whatever was asked. Products saved before units existed have
+none and count as "pcs".
 """
 import re
 from typing import Literal
-
-from errors import AppError
 
 Unit = Literal["pcs", "bag", "packet", "tray", "kg", "g", "litre", "ml", "metre"]
 DECIMAL_UNITS = {"kg", "g", "litre", "ml", "metre"}
@@ -26,19 +25,19 @@ def unit_of(value: str | None) -> str:
     return value if value in UNITS else "pcs"
 
 
-def whole(unit: str | None) -> bool:
-    return unit_of(unit) not in DECIMAL_UNITS
-
-
-def check_quantity(unit: str | None, quantity: float, name: str):
-    """Refuse 1.5 of something counted in pieces (the app rounds these; older apps only send whole numbers)."""
-    if whole(unit) and abs(quantity - round(quantity)) > 1e-9:
-        raise AppError(400, "{{name}} is sold in whole numbers. Please change the quantity.", "whole_quantity", name=name)
+def measured(unit: str | None) -> bool:
+    """kg, g, litre, ml, metre (priced per kg); pieces and packs are counted."""
+    return unit_of(unit) in DECIMAL_UNITS
 
 
 def count(line: dict) -> float:
     """How many items a bill line adds to "3 items": its quantity, or 1 for 1.5 kg of something."""
-    return line["quantity"] if whole(line.get("unit")) else 1
+    return 1 if measured(line.get("unit")) else line["quantity"]
+
+
+def qty_text(n: float) -> str:
+    """1.5 -> "1.5", 2.0 -> "2", 12345.678 -> "12345.678": up to 3 decimals, none trailing."""
+    return f"{round(float(n), 3):.3f}".rstrip("0").rstrip(".")
 
 
 def short(unit: str | None) -> str:

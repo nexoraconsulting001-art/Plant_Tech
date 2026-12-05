@@ -71,7 +71,7 @@ export function useCreateBill() {
   const [busy, setBusy] = useState(false);
 
   const fixing = cart.correcting;
-  const send = (method: PaymentMethod, allowShort: boolean, key: string, upiId?: string): Promise<Invoice> =>
+  const send = (method: PaymentMethod, allowShort: boolean, key: string, upiId?: string, paid?: number): Promise<Invoice> =>
     apiPost(fixing ? `/invoices/${fixing.id}/correct` : "/invoices", {
       items: cart.items.map((i) => ({ product_id: isLoose(i.product_id) ? null : i.product_id, name: i.name, quantity: i.quantity, price: i.price,
         unit: i.unit ?? null })),
@@ -81,9 +81,10 @@ export function useCreateBill() {
       gst_removed: cart.gstRemoved,
       ...(allowShort ? { allow_short: true } : {}),
       ...(method === "UPI" && upiId ? { upi_id: upiId } : {}),
+      ...(paid != null && method !== "Credit" ? { paid_amount: paid } : {}), // part payment: the rest on credit
     }, { headers: { "Idempotency-Key": key } });
 
-  async function create(method: PaymentMethod, allowShort = false, upiId?: string) {
+  async function create(method: PaymentMethod, allowShort = false, upiId?: string, paid?: number) {
     if (busy || !cart.items.length || !cart.customer) return;
     setBusy(true);
     const key = cart.billKey();
@@ -91,7 +92,7 @@ export function useCreateBill() {
       await cart.beforeBill();
       let inv: Invoice;
       try {
-        inv = await send(method, allowShort, key, upiId);
+        inv = await send(method, allowShort, key, upiId, paid);
       } catch (e) {
         if (!(e instanceof ApiError) || e.code !== "out_of_stock") throw e;
         if (allowShort) throw e;
@@ -101,7 +102,7 @@ export function useCreateBill() {
           cart.billFailed(false);
           return;
         }
-        inv = await send(method, true, key, upiId);
+        inv = await send(method, true, key, upiId, paid);
       }
       cart.billed();
       afterBill(qc, inv, fixing?.id);

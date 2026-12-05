@@ -17,11 +17,12 @@ import { EmptyState, ErrorView, Header, LoadingView, Screen, SearchBox, T } from
 import { dayLabelLong, mondayOf, monthStart, rangeLabel } from "@/src/dates";
 import { formatCurrency, plural, todayKey } from "@/src/format";
 import { useRefreshOnFocus } from "@/src/hooks/useRefreshOnFocus";
+import { Method, methodIcon, METHODS } from "@/src/payments";
 import { colors, radius, spacing } from "@/src/theme";
 import type { Worker } from "@/src/types";
 
 type DateKind = "all" | "today" | "yesterday" | "week" | "month" | "pick";
-type Summary = { orders: number; sales: number; by_method: Record<"Cash" | "UPI" | "Card", number>; by_day: Record<string, { orders: number; sales: number }> };
+type Summary = { orders: number; sales: number; by_method: Partial<Record<Method, number>>; by_day: Record<string, { orders: number; sales: number }> };
 const PAGE = 40;
 const istDay = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -36,7 +37,7 @@ export function OrdersView({ start, title, onBack }: { start?: OrdersStart; titl
   const [search, setSearch] = useState("");
   const [dateKind, setDateKind] = useState<DateKind>(start?.from ? "pick" : "all");
   const [picked, setPicked] = useState<Range | null>(start?.from ? { from: start.from, to: start.to || start.from } : null);
-  const [method, setMethod] = useState<"" | "Cash" | "UPI" | "Card">("");
+  const [method, setMethod] = useState<"" | Method>("");
   const [madeBy, setMadeBy] = useState(start?.madeBy ?? "");
   const [sheet, setSheet] = useState<"" | "date" | "method" | "who" | "calendar">("");
 
@@ -133,7 +134,8 @@ export function OrdersView({ start, title, onBack }: { start?: OrdersStart; titl
                   <T v="title" color={colors.greenDark}>{formatCurrency(s.sales)}</T>
                 </View>
                 <T v="small" color={colors.greenDark}>
-                  {(["Cash", "UPI", "Card"] as const).map((m) => `${t(m)} ${formatCurrency(s.by_method[m])}`).join("  ·  ")}
+                  {METHODS.filter((m) => m !== "Credit" || (s.by_method.Credit ?? 0) > 0.004)
+                    .map((m) => `${t(m)} ${formatCurrency(s.by_method[m] ?? 0)}`).join("  ·  ")}
                 </T>
               </View>
             ) : null}
@@ -168,9 +170,9 @@ export function OrdersView({ start, title, onBack }: { start?: OrdersStart; titl
           onPick={(r) => { setPicked(r); setDateKind("pick"); }} />
       )}
       <Sheet visible={sheet === "method"} onClose={() => setSheet("")} title={t("Payment")}>
-        {(["", "Cash", "UPI", "Card"] as const).map((m) => (
+        {(["", ...METHODS] as const).map((m) => (
           <OptionRow key={m || "all"} label={m ? t(m) : t("All payments")} selected={method === m}
-            icon={m === "Cash" ? "cash" : m === "UPI" ? "qrcode" : m === "Card" ? "credit-card-outline" : undefined}
+            icon={m ? methodIcon(m) : undefined}
             onPress={() => { setMethod(m); setSheet(""); }} testID={`orders-method-${m || "all"}`} />
         ))}
       </Sheet>

@@ -3,15 +3,16 @@
 // /ai/scan-order) → check them here → "Add N items to the order" adds them to the order being built and opens it.
 // Each line: what was written, the product it was matched to (tap to change: the other close products, or a search),
 // quantity and price. The price is the one written on the paper when there is one (owner's choice; the order shows
-// the shop's price crossed out next to it), else the shop's price. A line without a product gets one picked, is sold
-// on this bill only, or is removed. Stock rules as on the order screen: the owner may sell more than the stock count
-// after a warning; an employee may not.
+// the shop's price crossed out next to it), else the shop's price. A line without a product gets one picked, is added
+// as a new item (owner, Dec 2026: saved to the products with an opening stock, default the line's quantity, which
+// the bill then takes off), or is removed; someone without the stock permission sells it on this bill only instead.
+// Stock rules as on the order screen: the owner may sell more than the stock count after a warning; an employee may not.
 // Opened from the scan screen ("Upload order details"), or from its "This looks like a bill" answer with that photo
 // as the first page (src/pending-photo.ts).
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useTranslation } from "react-i18next";
 
@@ -19,6 +20,7 @@ import { ApiError, apiGet, apiPost, uploadImage } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { useCart } from "@/src/cart-context";
 import { Page, PageThumb } from "@/src/components/bill-pages";
+import { CategoryPicker } from "@/src/components/category-picker";
 import { Sheet } from "@/src/components/sheet";
 import { useToast } from "@/src/components/toast";
 import { Badge, BottomBar, Button, Field, Header, Icon, Screen, SearchBox, T, Thumb } from "@/src/components/ui";
@@ -29,7 +31,7 @@ import { takePendingPhoto } from "@/src/pending-photo";
 import { askOwner, shortWarning } from "@/src/stock";
 import { colors, radius, spacing } from "@/src/theme";
 import type { Product } from "@/src/types";
-import { roundQty, unitShort, wholeUnit } from "@/src/units";
+import { measuredUnit, roundQty, unitShort } from "@/src/units";
 
 const MAX_PAGES = 5;
 const SEARCH_AFTER_MS = 250;
@@ -49,13 +51,15 @@ export default function PaperOrder() {
   const router = useRouter();
   const toast = useToast();
   const cart = useCart();
-  const { isOwner } = useAuth();
+  const { isOwner, can } = useAuth();
+  const canAdd = can("stock"); // may save new products
   const [openedWithout] = useState(() => !cart.customer && !cart.correcting); // a reload: pick the customer first
   const [first] = useState(takePendingPhoto); // the scan screen's photo of the bill, if it sent one
   const [pages, setPages] = useState<Page[]>([]);
   const [reading, setReading] = useState(false);
   const [lines, setLines] = useState<Line[] | null>(null);
   const [changing, setChanging] = useState<string | null>(null); // the line whose product is being changed
+  const [adding, setAdding] = useState<string | null>(null); // the line being saved as a new item
 
   const PAGE = { hint: t("Drag the corners to fit the page") };
   const uploading = pages.some((p) => p.state === "uploading");
@@ -94,7 +98,7 @@ export default function PaperOrder() {
       const read: Line[] = r.items.map((it: any, i: number) => {
         const product: Product | null = it.matched_product ?? null;
         const paper = Number(it.price) > 0 ? Number(it.price) : 0;
-        const qty = product && wholeUnit(product.unit) ? Math.max(1, Math.round(it.quantity)) : it.quantity;
+        const qty = Number(it.quantity) > 0 ? roundQty(Number(it.quantity)) : 1; // 1.5 stays 1.5, any unit
         return { key: `${i}`, read: it.name, name: it.name, quantity: String(qty), paper,
           price: paper ? String(paper) : product ? String(product.selling_price) : "",
           product, others: it.other_products ?? [], loose: false };
@@ -130,7 +134,7 @@ export default function PaperOrder() {
   const pick = (key: string, p: Product) => {
     setLines((list) => list!.map((l) => {
       if (l.key !== key) return l;
-      const qty = wholeUnit(p.unit) ? String(Math.max(1, Math.round(Number(l.quantity) || 1))) : l.quantity;
+      const qty = positive(l.quantity) ? l.quantity : "1";
       // the one shown before joins the other choices
       const others = [...(l.product && l.product.id !== p.id ? [l.product] : []), ...l.others.filter((o) => o.id !== p.id)];
       return { ...l, product: p, others, loose: false, quantity: qty, price: l.paper ? String(l.paper) : String(p.selling_price) };
@@ -192,7 +196,7 @@ export default function PaperOrder() {
   const want = new Map<string, number>();
   for (const it of cart.items) want.set(it.product_id, it.quantity);
   for (const l of lines) if (l.product && positive(l.quantity)) want.set(l.product.id, (want.get(l.product.id) ?? 0) + Number(l.quantity));
-  const stockOf = (p: Product) => roundQty(p.stock + cart.returning(p.id), false);
+  const stockOf = (p: Product) => roundQty(p.stock + cart.returning(p.id));
   const shortOf = (p: Product) => (want.get(p.id) ?? 0) > stockOf(p) + 1e-9;
 
   const ready = lines.filter((l) => (l.product || (l.loose && l.name.trim())) && positive(l.quantity) && priceOk(l.price));
@@ -217,6 +221,11 @@ export default function PaperOrder() {
   }
 
   const line = lines.find((l) => l.key === changing) ?? null;
+  const newLine = lines.find((l) => l.key === adding);
+  if (newLine) {
+    return <NewItem line={newLine} isOwner={isOwner} onBack={() => setAdding(null)}
+      onSaved={(p) => { pick(newLine.key, p); setAdding(null); }} />;
+  }
   return (
     <Screen bg={colors.surface}>
       <Header title={t("Check the order")} onBack={() => setLines(null)} />
@@ -232,15 +241,18 @@ export default function PaperOrder() {
       <BottomBar>
         {open > 0 && (
           <T v="small" color={colors.amberInk}>
-            {plural(open, "1 line is not ready: pick a product, sell it on this bill only, or remove it.",
-              "{{n}} lines are not ready: pick a product, sell them on this bill only, or remove them.")}
+            {canAdd ? plural(open, "1 line is not ready: pick a product, add it as a new item, or remove it.",
+              "{{n}} lines are not ready: pick a product, add them as new items, or remove them.")
+              : plural(open, "1 line is not ready: pick a product, sell it on this bill only, or remove it.",
+                "{{n}} lines are not ready: pick a product, sell them on this bill only, or remove them.")}
           </T>
         )}
         {blocked && <T v="small" color={colors.red}>{t("Some items are more than the stock. Ask the owner to update the stock.")}</T>}
         <Button title={ready.length ? t("Add {{items}} to the order · {{total}}", { items: plural(ready.length, "1 item", "{{n}} items"), total: formatCurrency(total) })
           : t("Add to order")} icon="cart-plus" onPress={addAll} disabled={!ready.length || open > 0 || blocked} testID="po-add" />
       </BottomBar>
-      <ProductChooser line={line} onClose={() => setChanging(null)} onPick={(p) => line && pick(line.key, p)}
+      <ProductChooser line={line} canAdd={canAdd} onClose={() => setChanging(null)} onPick={(p) => line && pick(line.key, p)}
+        onNew={() => { if (line) setAdding(line.key); setChanging(null); }}
         onLoose={() => { if (line) set(line.key, { product: null, loose: true, price: line.paper ? String(line.paper) : line.price }); setChanging(null); }} />
     </Screen>
   );
@@ -252,7 +264,7 @@ function LineCard({ line: l, short, stock, want, isOwner, onChange, onChangeProd
 }) {
   const { t } = useTranslation();
   const p = l.product;
-  const whole = wholeUnit(p?.unit);
+  const measured = !!p && measuredUnit(p.unit);
   const changed = !!p && priceOk(l.price) && Math.abs(Number(l.price) - p.selling_price) > 0.004;
   return (
     <View testID={`po-line-${l.read}`} style={{ gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line }}>
@@ -298,10 +310,10 @@ function LineCard({ line: l, short, stock, want, isOwner, onChange, onChangeProd
       )}
 
       <View style={{ flexDirection: "row", gap: spacing.md }}>
-        <Field style={{ flex: 1 }} label={p && !whole ? t("Quantity ({{unit}})", { unit: unitShort(p.unit) }) : t("Quantity")} value={l.quantity}
-          onChangeText={(v) => onChange({ quantity: whole ? v.replace(/\D/g, "") : num(v) })} keyboardType={whole ? "number-pad" : "decimal-pad"}
+        <Field style={{ flex: 1 }} label={measured ? t("Quantity ({{unit}})", { unit: unitShort(p!.unit) }) : t("Quantity")} value={l.quantity}
+          onChangeText={(v) => onChange({ quantity: num(v) })} keyboardType="decimal-pad"
           error={l.quantity !== "" && !positive(l.quantity) ? t("More than 0") : undefined} testID={`po-qty-${l.read}`} />
-        <Field style={{ flex: 1 }} label={p && !whole ? t("Price per {{unit}}", { unit: unitShort(p.unit) }) : t("Price each")} value={l.price}
+        <Field style={{ flex: 1 }} label={measured ? t("Price per {{unit}}", { unit: unitShort(p!.unit) }) : t("Price each")} value={l.price}
           onChangeText={(v) => onChange({ price: num(v) })} keyboardType="decimal-pad" placeholder="0" testID={`po-price-${l.read}`} />
       </View>
       {changed && (
@@ -323,9 +335,10 @@ function LineCard({ line: l, short, stock, want, isOwner, onChange, onChangeProd
   );
 }
 
-// Changing a line's product: the other close products first, then a search by name; or sell it on this bill only.
-function ProductChooser({ line, onClose, onPick, onLoose }: {
-  line: Line | null; onClose: () => void; onPick: (p: Product) => void; onLoose: () => void;
+// Changing a line's product: the other close products first, then a search by name. A line without a product can
+// also be added as a new item (with the stock permission), or else sold on this bill only.
+function ProductChooser({ line, canAdd, onClose, onPick, onNew, onLoose }: {
+  line: Line | null; canAdd: boolean; onClose: () => void; onPick: (p: Product) => void; onNew: () => void; onLoose: () => void;
 }) {
   const { t } = useTranslation();
   const [q, setQ] = useState("");
@@ -369,15 +382,82 @@ function ProductChooser({ line, onClose, onPick, onLoose }: {
       ))}
       {query.length >= 2 && !shown.length && !searching && results.data && <T v="small">{t("No products match “{{q}}”.", { q: query })}</T>}
       {query.length >= 2 && results.isFetching && !shown.length && <ActivityIndicator color={colors.green} />}
-      <Pressable onPress={() => done(onLoose)} testID="po-loose"
-        style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, minHeight: 60, borderRadius: radius.lg,
-          borderWidth: 2, borderStyle: "dashed", borderColor: colors.green }}>
-        <Icon name="tag-outline" size={26} color={colors.green} />
-        <View style={{ flex: 1 }}>
-          <T v="bold" color={colors.greenDark}>{t("Sell on this bill only")}</T>
-          <T v="small">{t("Adds the item to this bill without creating a product.")}</T>
-        </View>
-      </Pressable>
+      {canAdd ? !line?.product && (
+        <Pressable onPress={() => done(onNew)} testID="po-new"
+          style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, minHeight: 60, borderRadius: radius.lg,
+            borderWidth: 2, borderStyle: "dashed", borderColor: colors.green }}>
+          <Icon name="plus-circle-outline" size={26} color={colors.green} />
+          <View style={{ flex: 1 }}>
+            <T v="bold" color={colors.greenDark}>{t("Add new item")}</T>
+            <T v="small">{t("Saves it to your products with its stock. This order's quantity comes off that stock.")}</T>
+          </View>
+        </Pressable>
+      ) : (
+        <Pressable onPress={() => done(onLoose)} testID="po-loose"
+          style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, minHeight: 60, borderRadius: radius.lg,
+            borderWidth: 2, borderStyle: "dashed", borderColor: colors.green }}>
+          <Icon name="tag-outline" size={26} color={colors.green} />
+          <View style={{ flex: 1 }}>
+            <T v="bold" color={colors.greenDark}>{t("Sell on this bill only")}</T>
+            <T v="small">{t("Adds the item to this bill without creating a product.")}</T>
+          </View>
+        </Pressable>
+      )}
     </Sheet>
+  );
+}
+
+// "Add new item": a line the shop doesn't have yet becomes a product (POST /products) with an opening stock, by
+// default the line's quantity; the line then uses it, and the bill takes the quantity off that stock. What was
+// written is kept as one of its other names, so the next paper order finds it. An employee needs at least the
+// order's quantity in stock; the owner may save less and sells below zero after the usual warning.
+function NewItem({ line, isOwner, onBack, onSaved }: {
+  line: Line; isOwner: boolean; onBack: () => void; onSaved: (p: Product) => void;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const qty = positive(line.quantity) ? roundQty(Number(line.quantity)) : 1;
+  const [name, setName] = useState(line.name.trim() || line.read);
+  const [price, setPrice] = useState(line.paper ? String(line.paper) : line.price);
+  const [stock, setStock] = useState(String(qty));
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const stockN = Number(stock);
+  const stockOk = stock !== "" && Number.isFinite(stockN) && stockN >= 0 && (isOwner || stockN >= qty);
+  const ok = !!name.trim() && priceOk(price) && stockOk;
+
+  async function save() {
+    setBusy(true);
+    try {
+      const p: Product = await apiPost("/products", { name: name.trim(), category_id: categoryId, selling_price: Number(price),
+        stock: roundQty(stockN), other_names: [line.read] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+      toast.show(t("{{name}} saved to your products", { name: p.name }), "success");
+      onSaved(p);
+    } catch (e: any) {
+      toast.show(e.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Screen bg={colors.surface}>
+      <Header title={t("Add new item")} onBack={onBack} />
+      <KeyboardAwareScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }} bottomOffset={24} keyboardShouldPersistTaps="handled">
+        <T v="small">{t("Written: {{text}}", { text: line.read })}</T>
+        <Field label={t("Name")} value={name} onChangeText={setName} autoCapitalize="words" testID="po-new-name" />
+        <Field label={t("Price ₹ (each)")} value={price} onChangeText={(v) => setPrice(num(v))} keyboardType="decimal-pad"
+          placeholder="0" testID="po-new-price" inputStyle={{ fontSize: 24 }} />
+        <Field label={t("Opening stock (including this sale)")} value={stock} onChangeText={(v) => setStock(num(v))} keyboardType="decimal-pad"
+          testID="po-new-stock" hint={t("This order: {{n}}", { n: formatQtyUnit(qty) })}
+          error={stock !== "" && !stockOk ? t("Must be at least {{n}} for this order", { n: formatQtyUnit(qty) }) : undefined} />
+        <CategoryPicker value={categoryId} onChange={setCategoryId} />
+      </KeyboardAwareScrollView>
+      <BottomBar>
+        <Button title={t("Save and use on this order")} icon="check" onPress={save} loading={busy} disabled={!ok} testID="po-new-save" />
+      </BottomBar>
+    </Screen>
   );
 }

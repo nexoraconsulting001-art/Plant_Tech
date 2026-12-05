@@ -20,7 +20,7 @@ from html import escape
 
 import gst
 from common import IST
-from units import short
+from units import qty_text, short
 
 ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
         "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"]
@@ -129,9 +129,10 @@ def _tax_table(split: gst.Split) -> str:
 
 
 def render(inv: dict, biz: dict, *, public: bool = True, logo_src: str | None = None,
-           codes: dict[str, dict] | None = None) -> str:
+           codes: dict[str, dict] | None = None, quote_until: str = "") -> str:
     """The bill page. `public`: the customer's link (phone masked, address only when the bill needs it, a print
-    button). `codes`: product id -> {hsn, exempt} for lines saved without them (from gst.bill_codes)."""
+    button). `codes`: product id -> {hsn, exempt} for lines saved without them (from gst.bill_codes).
+    `quote_until` (an ISO time): a customer's quote printed as a QUOTATION, valid until then, not a bill."""
     e = lambda s: escape(str(s or ""))  # noqa: E731
     shop_scheme = gst.scheme(biz)
     split = gst.split_bill(inv, biz, codes)
@@ -139,11 +140,13 @@ def render(inv: dict, biz: dict, *, public: bool = True, logo_src: str | None = 
     # with no tax. gst.title() returns "Bill" for it; change that only together with D6.
     doc = gst.title(shop_scheme, split, bool(inv.get("gst_removed")))
     gst_doc = doc != gst.PLAIN
-    tax_doc = doc in (gst.TAX_INVOICE, gst.BOTH)
+    tax_doc = doc in (gst.TAX_INVOICE, gst.BOTH) and not quote_until  # a quote is no tax invoice
+    if quote_until:
+        doc = "Quotation"
     rows = []
     for i, (it, line) in enumerate(zip(inv.get("items", []), split.lines)):
         qty = it["quantity"]
-        qty_s = " ".join(x for x in (str(int(qty)) if float(qty).is_integer() else f"{qty:g}", short(it.get("unit"))) if x)
+        qty_s = " ".join(x for x in (qty_text(qty), short(it.get("unit"))) if x)
         note = _tax_note(line, shop_scheme) if gst_doc else ""
         rows.append(
             f'<tr class="{"z" if i % 2 == 0 else ""}"><td>{e(it["name"])}{f"<div class=tx>{note}</div>" if note else ""}</td>'
@@ -169,7 +172,7 @@ def render(inv: dict, biz: dict, *, public: bool = True, logo_src: str | None = 
     needs_address = b2b or float(inv.get("grand_total") or 0) >= B2C_ADDRESS_FROM
     address = (f'<div class="m addr">{e(inv["customer_address"])}</div>'
                if inv.get("customer_address") and (not public or needs_address) else "")
-    paid_to = f'<div class="m">Paid to UPI ID {e(inv["upi_id"])}</div>' if inv.get("upi_id") else ""
+    paid_to = f'<div class="m">Paid to UPI ID {e(inv["upi_id"])}</div>' if inv.get("upi_id") and not quote_until else ""
     footer = e(biz.get("footer_note") or "Thank you, visit again!")
     button = ('<button class="dl" onclick="window.print()">Download / Print PDF</button>' if public else "")
     logo = f'<img class="logo" src="{e(logo_src)}" alt="">' if logo_src else ""
@@ -182,10 +185,22 @@ def render(inv: dict, biz: dict, *, public: bool = True, logo_src: str | None = 
                  f'{f" · {when}" if when else ""}</span></div>')
     replaces = (f'<div class="m">Replaces {e(inv["replaces"]["invoice_number"])}</div>'
                 if (inv.get("replaces") or {}).get("invoice_number") else "")
-    status = ('<span class="paid x">CANCELLED</span>' if cancelled
-              else f'<span class="paid">PAID · {e(inv.get("payment_method"))}</span>')
+    credit = inv.get("credit_amount") or 0
+    if cancelled:
+        status = '<span class="paid x">CANCELLED</span>'
+    elif credit and inv.get("payment_method") == "Credit":
+        status = f'<span class="paid">ON CREDIT · {inr(credit)}</span>'
+    elif credit:  # part payment: "Paid ₹200 (Cash) · On credit ₹270"
+        status = (f'<span class="paid">PAID {inr(inv.get("paid_amount") or 0)} ({e(inv.get("payment_method"))})'
+                  f' · ON CREDIT {inr(credit)}</span>')
+    else:
+        status = f'<span class="paid">PAID · {e(inv.get("payment_method"))}</span>'
+    if quote_until:
+        status = f'<span class="paid">VALID UNTIL {e(_when(quote_until).split(",")[0].upper())}</span>'
     title_band = ""
-    if gst_doc:
+    if quote_until:
+        title_band = '<div class="doc"><b>QUOTATION</b><div class="m">Prices as quoted. Not a bill.</div></div>'
+    elif gst_doc:
         note = f'<div class="m">{gst.COMPOSITION_NOTE}</div>' if shop_scheme == "composition" else ""
         title_band = f'<div class="doc"><b>{doc.upper()}</b>{note}</div>'
     supply = ""
@@ -195,7 +210,8 @@ def render(inv: dict, biz: dict, *, public: bool = True, logo_src: str | None = 
                   f'<span>Reverse charge: No</span></div>')
     tax_table = _tax_table(split) if tax_doc else ""
     sign = (f'<div class="sign"><div>For {e(biz.get("name"))}</div><div class="line">Authorised signatory</div></div>'
-            if gst_doc else "")
+            if gst_doc and not quote_until else "")
+    to_label, no_label = ("Quotation for", "Quote no.") if quote_until else ("Bill to", "Bill no.")
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -251,8 +267,8 @@ tr.z td {{ background: #F5F8F5; }}
 </style></head>
 <body><div class="wrap"><article class="card">
 <header class="head">{logo}<div><h1>{e(biz.get("name") or "Bill")}</h1><div class="s">{shop_line}</div>{gstin}</div></header>{stamp}{title_band}
-<div class="meta"><div class="who"><div class="m">Bill to</div><b>{customer}</b>{buyer_gstin}{phone}{address}</div>
-<div style="text-align:right"><div class="m">Bill no.</div><b>{e(inv.get("invoice_number"))}</b><div class="m">{_when(inv.get("created_at", ""))}</div>{replaces}</div></div>{supply}
+<div class="meta"><div class="who"><div class="m">{to_label}</div><b>{customer}</b>{buyer_gstin}{phone}{address}</div>
+<div style="text-align:right"><div class="m">{no_label}</div><b>{e(inv.get("invoice_number"))}</b><div class="m">{_when(inv.get("created_at", ""))}</div>{replaces}</div></div>{supply}
 <table><thead><tr><th>Item</th><th class="c">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table>{tax_table}
 <div class="tot">{"".join(totals)}

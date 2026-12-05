@@ -339,9 +339,12 @@ async def shift_dates(db, business_id: str, days: int) -> int:
         await db.invoices.update_one({"id": inv["id"]}, {"$set": {"date_key": day, **{f: _later(inv[f], days) for f in times if inv.get(f)}}})
         moved += 1
     for coll, fields in (("stock_history", ("created_at",)), ("customers", ("created_at", "last_purchase_at")),
-                         ("products", ("created_at", "updated_at")), ("purchases", ("created_at",))):
-        async for doc in db[coll].find({"business_id": business_id}, {"_id": 0, "id": 1, **{f: 1 for f in fields}}):
+                         ("products", ("created_at", "updated_at")), ("purchases", ("created_at",)),
+                         ("customer_ledger", ("created_at",))):
+        async for doc in db[coll].find({"business_id": business_id}, {"_id": 0, "id": 1, "date_key": 1, **{f: 1 for f in fields}}):
             changes = {f: _later(doc[f], days) for f in fields if doc.get(f)}
+            if doc.get("date_key"):  # ledger entries: the day of a payment, for the reports
+                changes["date_key"] = (date.fromisoformat(doc["date_key"]) + timedelta(days=days)).isoformat()
             if changes:
                 await db[coll].update_one({"id": doc["id"], "business_id": business_id}, {"$set": changes})
     return moved

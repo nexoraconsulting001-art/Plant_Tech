@@ -1,6 +1,7 @@
 // Product details form, used by Add product and Edit product.
 // Picture: the shop's own photo wins; otherwise the shared library picture is shown.
-// Sold by: pieces (whole numbers) or kg / litre / metre (decimals); plants are always pieces.
+// Sold by: pieces and packs (price each) or kg / litre / metre (price per kg); every unit takes decimals (1.5);
+// plants are always pieces.
 import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { Image } from "expo-image";
@@ -17,7 +18,7 @@ import { formatCurrency } from "@/src/format";
 import { pickFromGallery, takePhoto } from "@/src/hooks/useImageCapture";
 import { LONG_EDGE } from "@/src/image-tools";
 import { colors, radius, spacing } from "@/src/theme";
-import { isPlantCategory, roundQty, Unit, UNITS, unitLabel, unitName, unitShort, wholeUnit } from "@/src/units";
+import { isPlantCategory, measuredUnit, roundQty, Unit, UNITS, unitLabel, unitName, unitShort } from "@/src/units";
 
 export type ProductValues = {
   name: string; botanical_name: string; category_id: string | null; library_id: string | null;
@@ -35,7 +36,6 @@ export const emptyProduct: ProductValues = {
 const num = (v: string) => v.replace(/[^0-9.]/g, "");
 const OTHER_NAMES_MAX = 10; // as the server keeps (products.OTHER_NAMES_MAX)
 const otherNames = (v = "") => v.split(/[,\n]/).map((x) => x.trim()).filter(Boolean).slice(0, OTHER_NAMES_MAX);
-const digits = (v: string) => v.replace(/\D/g, "");
 
 export function ProductForm({ initial, isNew, onSave, saving, extra }: {
   initial: ProductValues; isNew: boolean; saving: boolean; extra?: React.ReactNode;
@@ -52,8 +52,7 @@ export function ProductForm({ initial, isNew, onSave, saving, extra }: {
   const cats = useCategories();
   const plant = !!v.plant || isPlantCategory(cats.data?.find((c) => c.id === v.category_id)?.name);
   const unit: Unit = plant ? "pcs" : v.unit;
-  const whole = wholeUnit(unit);
-  const count = whole ? digits : num; // stock typed in whole numbers for pieces
+  const measured = measuredUnit(unit);
 
   async function photo(source: "camera" | "gallery") {
     const out = source === "camera" ? await takePhoto({ aspect: 1, longEdge: LONG_EDGE.plant }) : await pickFromGallery({ aspect: 1, longEdge: LONG_EDGE.plant });
@@ -78,12 +77,12 @@ export function ProductForm({ initial, isNew, onSave, saving, extra }: {
   function save() {
     const body: Record<string, unknown> = {
       name: v.name.trim(), botanical_name: v.botanical_name, category_id: v.category_id, photo_path: v.photo_path,
-      selling_price: Number(v.selling_price) || 0, min_stock: roundQty(Number(v.min_stock) || 0, whole), unit,
+      selling_price: Number(v.selling_price) || 0, min_stock: roundQty(Number(v.min_stock) || 0), unit,
       other_names: otherNames(v.other_names),
     };
     if (isOwner && v.cost_price !== "") body.cost_price = Number(v.cost_price) || 0;
     if (isNew) {
-      body.stock = roundQty(Number(v.stock) || 0, whole);
+      body.stock = roundQty(Number(v.stock) || 0);
       body.library_id = v.library_id;
     }
     onSave(body);
@@ -129,14 +128,14 @@ export function ProductForm({ initial, isNew, onSave, saving, extra }: {
         <Section title={t("Price and stock")}>
           <Field label={gst ? t("Selling price ₹ (includes GST)") : t("Selling price ₹")} value={v.selling_price} keyboardType="decimal-pad"
             onChangeText={(x) => set({ selling_price: num(x) })} placeholder="0" testID="product-price" inputStyle={{ fontSize: 26 }}
-            hint={whole ? undefined : t("Price for 1 {{unit}}", { unit: unitShort(unit) })} />
+            hint={measured ? t("Price for 1 {{unit}}", { unit: unitShort(unit) }) : undefined} />
           <View style={{ flexDirection: "row", gap: spacing.md }}>
             {isNew && (
-              <Field style={{ flex: 1 }} label={unitLabel(unit) ? `${t("Stock now")} · ${unitLabel(unit)}` : t("Stock now")} value={v.stock} keyboardType={whole ? "number-pad" : "decimal-pad"}
-                onChangeText={(x) => set({ stock: count(x) })} placeholder="0" testID="product-stock" />
+              <Field style={{ flex: 1 }} label={unitLabel(unit) ? `${t("Stock now")} · ${unitLabel(unit)}` : t("Stock now")} value={v.stock} keyboardType="decimal-pad"
+                onChangeText={(x) => set({ stock: num(x) })} placeholder="0" testID="product-stock" />
             )}
-            <Field style={{ flex: 1 }} label={unitLabel(unit) ? `${t("Low-stock alert at")} · ${unitLabel(unit)}` : t("Low-stock alert at")} value={v.min_stock} keyboardType={whole ? "number-pad" : "decimal-pad"}
-              onChangeText={(x) => set({ min_stock: count(x) })} testID="product-min" />
+            <Field style={{ flex: 1 }} label={unitLabel(unit) ? `${t("Low-stock alert at")} · ${unitLabel(unit)}` : t("Low-stock alert at")} value={v.min_stock} keyboardType="decimal-pad"
+              onChangeText={(x) => set({ min_stock: num(x) })} testID="product-min" />
           </View>
           {isOwner && (
             <Field label={t("Cost price ₹")} hint={t("Used for profit in reports. Visible only to you.")} value={v.cost_price} keyboardType="decimal-pad"
@@ -172,7 +171,7 @@ function UnitPicker({ value, onChange }: { value: Unit; onChange: (u: Unit) => v
       <Sheet visible={open} onClose={() => setOpen(false)} title={t("Sold by")}>
         {UNITS.map((u) => (
           <OptionRow key={u} label={unitName(u) === unitShort(u) ? unitName(u) : `${unitName(u)} · ${unitShort(u)}`} selected={value === u} testID={`unit-${u}`}
-            sub={wholeUnit(u) ? t("Whole numbers, like 40") : t("Decimals allowed, like 1.5")}
+            sub={measuredUnit(u) ? t("Price for 1 {{unit}}", { unit: unitShort(u) }) : t("Price each")}
             onPress={() => { onChange(u); setOpen(false); }} />
         ))}
       </Sheet>

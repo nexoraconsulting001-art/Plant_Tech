@@ -335,9 +335,9 @@ def test_audit_daily_archive(client):
 def test_retention(client):
     now = datetime.now(timezone.utc)
     run(db().carts.insert_many([
-        {"business_id": "b", "customer_id": "old", "updated_at": (now - timedelta(days=8)).isoformat()},
-        {"business_id": "b", "customer_id": "new", "updated_at": (now - timedelta(days=2)).isoformat()},
-        {"business_id": "b", "customer_id": "old-date", "updated_at": now - timedelta(days=9)}]))
+        {"business_id": "b", "customer_id": "old", "updated_at": (now - timedelta(days=31)).isoformat()},
+        {"business_id": "b", "customer_id": "new", "updated_at": (now - timedelta(days=8)).isoformat()},
+        {"business_id": "b", "customer_id": "old-date", "updated_at": now - timedelta(days=32)}]))
     run(db().ai_calls.insert_many([{"at": now - timedelta(days=181)}, {"at": now - timedelta(days=179)}]))
     removed = run(retention.apply(db(), now))
     assert removed["carts"] == 2 and removed["ai_calls"] == 1
@@ -349,7 +349,7 @@ def test_retention_indexes(client, mongo):
     assert idx["at_1"]["expireAfterSeconds"] == audit.KEEP_DAYS * 86400
     idx = {i["name"]: i for i in mongo[TEST_DB].exports.list_indexes()}
     assert idx["delete_after_1"]["expireAfterSeconds"] == 0 and idx["id_1"]["unique"]
-    assert mongo[TEST_DB].carts.index_information()["saved_at_1"]["expireAfterSeconds"] == 7 * 86400
+    assert mongo[TEST_DB].carts.index_information()["saved_at_1"]["expireAfterSeconds"] == 30 * 86400  # quotes kept 30 days (migration 1104)
     assert "business_id_1_date_key_1" in mongo[TEST_DB].invoices.index_information()
     # running the migration again changes nothing
     run(importlib.import_module("migrations.1001_retention").up(db()))

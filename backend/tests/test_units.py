@@ -1,4 +1,4 @@
-"""Units: pieces are whole numbers, kg / litre / metre may be 1.5, plants are always pieces."""
+"""Units: every unit takes decimals (1.5 pieces too), kg / litre / metre count as one item, plants are always pieces."""
 import invoice_html
 from conftest import Shop, photo_b64, run
 
@@ -32,23 +32,14 @@ def test_old_products_count_as_pieces(client):
     run(db_module.state.db.products.update_one({"id": pot["id"]}, {"$unset": {"unit": ""}}))
     assert shop.get(f"/api/products/{pot['id']}").json()["unit"] == "pcs"
     r = _order(shop, [{"product_id": pot["id"], "name": "Clay Pot", "quantity": 1.5, "price": 100}])
-    assert r.status_code == 400 and r.json()["code"] == "whole_quantity"
+    assert r.status_code == 200 and r.json()["items"][0]["unit"] == "pcs"
+    assert shop.get(f"/api/products/{pot['id']}").json()["stock"] == 3.5
 
 
-def test_bill_takes_decimals_only_for_weight_volume_length(client):
+def test_bill_takes_decimals_of_every_unit(client):
     shop = Shop(client, gst=False)
     soil = shop.product("Red Soil", 40, 10, category="Pots", unit="kg")
     pot = shop.product("Clay Pot", 100, 5, category="Pots")
-    r = _order(shop, [{"product_id": pot["id"], "name": "Clay Pot", "quantity": 1.5, "price": 100}])
-    assert r.status_code == 400
-    assert r.json() == {"detail": "Clay Pot is sold in whole numbers. Please change the quantity.", "code": "whole_quantity",
-                        "key": "{{name}} is sold in whole numbers. Please change the quantity.", "params": {"name": "Clay Pot"}}
-    assert shop.get(f"/api/products/{pot['id']}").json()["stock"] == 5  # nothing taken
-
-    # the product's own unit counts, not what the app says
-    r = _order(shop, [{"product_id": pot["id"], "name": "Clay Pot", "quantity": 1.5, "price": 100, "unit": "kg"}])
-    assert r.status_code == 400
-
     inv = _order(shop, [{"product_id": soil["id"], "name": "Red Soil", "quantity": 2.5, "price": 40},
                         {"product_id": pot["id"], "name": "Clay Pot", "quantity": 2, "price": 100},
                         {"product_id": None, "name": "Twine", "quantity": 1.25, "price": 20, "unit": "metre"},
@@ -61,20 +52,54 @@ def test_bill_takes_decimals_only_for_weight_volume_length(client):
 
     # a loose line without a unit is in pieces
     r = _order(shop, [{"product_id": None, "name": "Rose", "quantity": 0.5, "price": 100}])
-    assert r.status_code == 400 and r.json()["code"] == "whole_quantity"
+    assert r.status_code == 200 and r.json()["items"][0]["unit"] == "pcs"
 
     page = invoice_html.render(inv, {"name": "Shop"})
     assert ">2.5 kg<" in page and ">2 pcs<" in page and ">1.25 m<" in page
 
 
-def test_saved_order_refuses_half_a_piece(client):
+def test_half_a_piece_sells_and_comes_back(client):
+    """Owner, Dec 2026: 1.5 of anything; the stock keeps the decimals, and a cancel or correction gives them back."""
+    shop = Shop(client, gst=False)
+    pot = shop.product("Clay Pot", 100, 10, category="Pots")
+    rose = shop.product("Rose", 80, 4)  # a plant: pieces
+    stock = lambda p: shop.get(f"/api/products/{p['id']}").json()  # noqa: E731
+    line = lambda p, q: {"product_id": p["id"], "name": p["name"], "quantity": q, "price": p["selling_price"]}  # noqa: E731
+
+    inv = _order(shop, [line(pot, 1.5), line(rose, 2.25)])
+    assert inv.status_code == 200, inv.text
+    inv = inv.json()
+    assert inv["grand_total"] == 150 + 180
+    assert stock(pot)["stock"] == 8.5 and stock(rose)["stock"] == 1.75
+    assert stock(pot)["history"][0]["change"] == -1.5 and stock(pot)["history"][0]["new_stock"] == 8.5
+    assert shop.get("/api/invoices").json()[0]["items_count"] == 3.75
+    page = invoice_html.render(inv, {"name": "Shop"})
+    assert ">1.5 pcs<" in page and ">2.25 pcs<" in page
+
+    # selling more than is left says how much is left, decimals too (owner may sell below zero; the worker may not)
+    _, worker = shop.worker()
+    r = client.post("/api/invoices", headers=worker, json={"items": [line(rose, 2)], "customer_phone": "9811100099",
+                                                           "customer_name": "Test"})
+    assert r.status_code == 400 and r.json()["params"]["n"] == "1.75"
+
+    # stock by hand, a correction and a cancel keep the decimals
+    assert shop.post(f"/api/products/{pot['id']}/stock", {"change": 0.25}).json()["stock"] == 8.75
+    new = shop.post(f"/api/invoices/{inv['id']}/correct", {
+        "items": [line(pot, 2.5)], "customer_id": inv["customer_id"], "payment_method": "Cash", "reason": "More pots"})
+    assert new.status_code == 200, new.text
+    assert stock(pot)["stock"] == 7.75 and stock(rose)["stock"] == 4
+    assert shop.post(f"/api/invoices/{new.json()['id']}/cancel", {"reason": "Returned"}).status_code == 200
+    assert stock(pot)["stock"] == 10.25
+
+
+def test_saved_order_takes_half_a_piece(client):
     shop = Shop(client)
     kavita = shop.post("/api/customers", {"name": "Kavita", "phone": "9811122334"}).json()
     put = lambda items: client.put("/api/orders/cart", headers=shop.h,  # noqa: E731
                                    json={"customer_id": kavita["id"], "items": items})
     line = {"product_id": "p1", "name": "Clay Pot", "quantity": 1.5, "price": 100}
     r = put([line])
-    assert r.status_code == 400 and r.json()["code"] == "whole_quantity"
+    assert r.status_code == 200 and r.json()["items"][0]["quantity"] == 1.5
     r = put([{**line, "unit": "kg"}])
     assert r.status_code == 200 and r.json()["items"][0]["unit"] == "kg"
     r = put([{**line, "quantity": 2}])  # what older apps send
@@ -140,7 +165,8 @@ def test_saved_order_takes_the_products_unit(client):
     assert r.status_code == 200, r.text
     assert [i["unit"] for i in r.json()["items"]] == ["kg", "pcs", "metre"]  # the app's word does not count for products
     assert put([line(soil, 1.5)]).status_code == 200
-    assert put([line(pot, 1.5, unit="kg")]).json()["code"] == "whole_quantity"
+    r = put([line(pot, 1.5, unit="kg")])
+    assert r.status_code == 200 and r.json()["items"][0]["unit"] == "pcs"
 
     # saved before units existed (no unit), then the owner switches the product to litre
     import db as db_module

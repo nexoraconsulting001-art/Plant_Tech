@@ -4,6 +4,9 @@
 // The stock of the order's products is checked again here. Not enough: the owner sees what each stock will go
 // to and confirms before billing; an employee is asked to change the order or get the stock updated.
 // Correcting a bill: what the old bill took counts as back in stock, and the bill made is the corrected one.
+// Credit (Dec 2026): "Credit" puts the whole bill on the customer's credit (after a confirm); "Part payment" takes a
+// paid-now amount and the chosen method bills that much, the rest on credit. What the customer already owes is shown
+// (to those who may see customers' accounts).
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
@@ -18,18 +21,14 @@ import { confirm, notice } from "@/src/confirm";
 import { NetStatus } from "@/src/components/net-status";
 import { CorrectionBanner, OrderCustomerBar } from "@/src/components/order-customer";
 import { useToast } from "@/src/components/toast";
-import { Button, Header, Icon, IconName, Screen, T } from "@/src/components/ui";
+import { Button, Field, Header, Icon, Screen, T } from "@/src/components/ui";
 import { formatCurrency, plural } from "@/src/format";
 import { PaymentMethod, useCreateBill } from "@/src/order";
+import { methodIcon, METHODS } from "@/src/payments";
 import { askOwner, shortWarning } from "@/src/stock";
 import { colors, radius, spacing } from "@/src/theme";
 import type { Product } from "@/src/types";
 
-const METHODS: { m: PaymentMethod; icon: IconName }[] = [
-  { m: "Cash", icon: "cash" },
-  { m: "UPI", icon: "qrcode" },
-  { m: "Card", icon: "credit-card-outline" },
-];
 
 export default function OrderPay() {
   const { t } = useTranslation();
@@ -38,11 +37,19 @@ export default function OrderPay() {
   // Opened with no customer (a reload, an old link): pick one first. Not when the order is cleared while open (Discard).
   const [openedWithout] = useState(() => !cart.customer);
   const bill = useCreateBill();
-  const { isOwner } = useAuth();
+  const { isOwner, can } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
   const biz = useBusiness();
   const [checking, setChecking] = useState(false); // reading the shop's UPI IDs before opening the QR
+  const [part, setPart] = useState(false); // part payment: paid now below the total, the rest on credit
+  const [paidText, setPaidText] = useState("");
+  const owes = useQuery<{ outstanding: number }>({ queryKey: ["customer-owes", cart.customer?.id],
+    queryFn: () => apiGet(`/customers/${cart.customer!.id}/ledger?limit=1`), enabled: !!cart.customer && can("customers"), staleTime: 0 });
+  const before = owes.data?.outstanding ?? 0;
+  const paidNow = part && paidText !== "" ? Number(paidText) : undefined;
+  const partOk = !part || (paidNow != null && Number.isFinite(paidNow) && paidNow >= 0 && paidNow < cart.total - 0.004);
+  const onCredit = paidNow != null && partOk ? Math.round((cart.total - paidNow) * 100) / 100 : 0;
   // how much of each product this order takes, against its stock right now
   const want = new Map<string, number>();
   for (const i of cart.items) if (!isLoose(i.product_id)) want.set(i.product_id, (want.get(i.product_id) ?? 0) + i.quantity);
@@ -56,6 +63,12 @@ export default function OrderPay() {
   if (openedWithout) return <Redirect href={cart.correcting ? { pathname: "/order/customer", params: { change: "1" } } : "/order/customer"} />;
 
   async function pay(m: PaymentMethod) {
+    if (m !== "Credit" && !partOk) {
+      toast.show(t("Paid now must be less than the bill total."), "error");
+      return;
+    }
+    if (m === "Credit" && !(await confirm(t("Put on credit?"), t("{{amount}} goes on {{name}}'s credit.", {
+      amount: formatCurrency(cart.total), name: cart.customer?.name ?? "" }), t("Put on credit")))) return;
     if (short.length && !isOwner) {
       await notice(t("Not enough stock"), short.join("\n"));
       return;
@@ -76,11 +89,11 @@ export default function OrderPay() {
         }
       }
       if (upiList(b).length) {
-        router.push({ pathname: "/order/upi", params: short.length ? { short: "1" } : {} });
+        router.push({ pathname: "/order/upi", params: { ...(short.length ? { short: "1" } : {}), ...(paidNow != null ? { paid: String(paidNow) } : {}) } });
         return;
       }
     }
-    bill.create(m, short.length > 0);
+    bill.create(m, short.length > 0, undefined, m === "Credit" ? undefined : paidNow);
   }
 
   return (
@@ -110,6 +123,12 @@ export default function OrderPay() {
         <View style={{ gap: spacing.sm }}>
           <T v="label">{t("Customer")}</T>
           <OrderCustomerBar />
+          {Math.abs(before) > 0.004 && (
+            <T v="small" color={before > 0 ? colors.amberInk : colors.greenDark} testID="pay-owes">
+              {before > 0 ? t("Owes {{amount}} from before", { amount: formatCurrency(before) })
+                : t("Advance {{amount}} with the shop", { amount: formatCurrency(-before) })}
+            </T>
+          )}
         </View>
 
         {short.length > 0 && (
@@ -128,17 +147,41 @@ export default function OrderPay() {
 
         <View style={{ gap: spacing.md }}>
           <T v="label">{t("How is the customer paying?")}</T>
-          <View style={{ flexDirection: "row", gap: spacing.md }}>
-            {METHODS.map(({ m, icon }) => (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
+            {METHODS.filter((m) => !part || m !== "Credit").map((m) => (
               <Pressable key={m} testID={`pay-${m}`} disabled={bill.busy || checking || !cart.customer} onPress={() => pay(m)}
-                style={({ pressed }) => ({ flex: 1, alignItems: "center", justifyContent: "center", gap: 6, minHeight: 112, borderRadius: radius.lg,
-                  borderWidth: 2, borderColor: colors.green, backgroundColor: pressed ? colors.greenTint : colors.surface,
-                  opacity: bill.busy || checking ? 0.5 : 1 })}>
-                <Icon name={icon} size={40} color={colors.green} />
-                <T v="bodyLarge" color={colors.greenDark}>{t(m)}</T>
+                style={({ pressed }) => ({ flexGrow: 1, flexBasis: part ? "28%" : "44%", alignItems: "center", justifyContent: "center", gap: 6,
+                  minHeight: 96, borderRadius: radius.lg, borderWidth: 2, borderColor: m === "Credit" ? colors.amber : colors.green,
+                  backgroundColor: pressed ? colors.greenTint : colors.surface, opacity: bill.busy || checking ? 0.5 : 1 })}>
+                <Icon name={methodIcon(m)} size={36} color={m === "Credit" ? colors.amberInk : colors.green} />
+                <T v="bodyLarge" color={m === "Credit" ? colors.amberInk : colors.greenDark}>{t(m)}</T>
               </Pressable>
             ))}
           </View>
+          {part ? (
+            <View style={{ gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line }}>
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <T v="bold" style={{ flex: 1 }}>{t("Part payment")}</T>
+                <Pressable onPress={() => { setPart(false); setPaidText(""); }} hitSlop={8} testID="pay-full">
+                  <T v="bold" color={colors.green}>{t("Pay in full")}</T>
+                </Pressable>
+              </View>
+              <Field label={t("Paid now ₹")} value={paidText} onChangeText={(v) => setPaidText(v.replace(/[^0-9.]/g, ""))} keyboardType="decimal-pad"
+                placeholder="0" testID="pay-paid-now"
+                error={paidText !== "" && !partOk ? t("Paid now must be less than the bill total.") : undefined}
+                hint={onCredit > 0 ? t("On credit: {{amount}}", { amount: formatCurrency(onCredit) }) : undefined} />
+              {onCredit > 0 && can("customers") && (
+                <T v="small" testID="pay-after">{t("After this bill {{name}} owes {{amount}}", { name: cart.customer?.name ?? "",
+                  amount: formatCurrency(before + onCredit) })}</T>
+              )}
+              <T v="small">{t("Then choose how the paid part is paid.")}</T>
+            </View>
+          ) : (
+            <Pressable onPress={() => setPart(true)} testID="pay-part" accessibilityRole="button"
+              style={{ alignSelf: "center", paddingVertical: spacing.sm, paddingHorizontal: spacing.md }}>
+              <T v="bold" color={colors.green}>{t("Part payment, rest on credit")}</T>
+            </Pressable>
+          )}
           <T v="small" style={{ textAlign: "center" }}>
             {bill.busy ? t("Creating the bill") : cart.correcting ? t("Select the payment method. The corrected bill is created immediately.")
               : t("Select the payment method. The bill is created immediately.")}

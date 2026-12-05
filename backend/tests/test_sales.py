@@ -145,7 +145,7 @@ def test_order_history_filters_and_pages(client):
     assert len(shop.get("/api/invoices", params={"search": "cust 1"}).json()) == 1
 
     total = shop.get("/api/invoices/summary").json()
-    assert total["orders"] == 6 and total["sales"] == 60 and total["by_method"] == {"Cash": 30, "UPI": 20, "Card": 10}
+    assert total["orders"] == 6 and total["sales"] == 60 and total["by_method"] == {"Cash": 30, "UPI": 20, "Card": 10, "Credit": 0}
     today = next(iter(total["by_day"]))
     assert total["by_day"][today] == {"orders": 6, "sales": 60}
     assert shop.get("/api/invoices/summary", params={"date_from": "2020-01-01", "date_to": "2020-12-31"}).json()["orders"] == 0
@@ -228,9 +228,12 @@ def test_one_saved_order_per_customer(client):
     assert put(shop.h, {"customer_id": stranger["id"], "items": [item]}).status_code == 400
     put(shop.h, {"customer_id": kavita["id"], "items": []})
     assert get(shop.h, kavita["id"]) is None
-    # a saved order untouched for 8 days is dropped
+    # a quote untouched for 8 days is kept (30 days since Dec 2026), for 31 days dropped
     put(shop.h, {"customer_id": kavita["id"], "items": [item]})
-    old = (datetime.now(timezone.utc) - timedelta(days=8)).isoformat()
+    week = (datetime.now(timezone.utc) - timedelta(days=8)).isoformat()
+    run(db_module.state.db.carts.update_many({}, {"$set": {"updated_at": week}}))
+    assert get(shop.h, kavita["id"]) is not None
+    old = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()
     run(db_module.state.db.carts.update_many({}, {"$set": {"updated_at": old}}))
     assert get(shop.h, kavita["id"]) is None
 

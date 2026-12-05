@@ -26,7 +26,7 @@ import { CartSync, Order } from "@/src/cart-sync";
 import { notice } from "@/src/confirm";
 import { plural } from "@/src/format";
 import type { Invoice, Product } from "@/src/types";
-import { MAX_QTY, roundQty, wholeUnit } from "@/src/units";
+import { MAX_QTY, measuredUnit, roundQty } from "@/src/units";
 
 export type CartItem = {
   product_id: string;
@@ -40,7 +40,7 @@ export type CartItem = {
   unit?: string | null;
 };
 
-export type OrderCustomer = { id: string; name: string; phone: string; purchase_count?: number };
+export type OrderCustomer = { id: string; name: string; phone: string; purchase_count?: number; outstanding?: number };
 
 // the bill being corrected; returning = how much of each product it took (given back when the correction is billed);
 // paid / paidBy = what the customer paid on it, so the pay screen can say what to give back or collect
@@ -83,12 +83,11 @@ const CartContext = createContext<CartContextType | null>(null);
 
 export const isLoose = (id: string) => id.startsWith("loose-");
 // "3 items": pieces count one by one; 1.5 kg of something counts as one item
-const howMany = (items: CartItem[]) => items.reduce((s, i) => s + (wholeUnit(i.unit) ? i.quantity : 1), 0);
-// Never more than the server takes on one line (a refused save would be lost silently), whole for pieces.
-const fitQty = (i: CartItem, qty: number) => Math.min(MAX_QTY, roundQty(qty, wholeUnit(i.unit)));
-// the server gives each product line the product's unit now: a quantity saved as 1.5 of what is now
-// counted in pieces is rounded, so the next save is not refused
-const fitLines = (items: CartItem[]) => items.map((i) => ({ ...i, quantity: fitQty(i, i.quantity) }));
+const howMany = (items: CartItem[]) => roundQty(items.reduce((s, i) => s + (measuredUnit(i.unit) ? 1 : i.quantity), 0));
+// Never more than the server takes on one line (a refused save would be lost silently), 3 decimals at most.
+const fitQty = (qty: number) => Math.min(MAX_QTY, roundQty(qty));
+// a saved order's lines, kept within what the server takes
+const fitLines = (items: CartItem[]) => items.map((i) => ({ ...i, quantity: fitQty(i.quantity) }));
 const noSync = () => () => {};
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
@@ -232,7 +231,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     sync?.flush(); // the order on screen (if any) stays saved for its customer
     const byId = new Map(products.map((p) => [p.id, p]));
     const returning: Record<string, number> = {};
-    for (const l of inv.items) if (l.product_id) returning[l.product_id] = roundQty((returning[l.product_id] ?? 0) + l.quantity, false);
+    for (const l of inv.items) if (l.product_id) returning[l.product_id] = roundQty((returning[l.product_id] ?? 0) + l.quantity);
     const items: CartItem[] = [];
     const skipped: string[] = [];
     inv.items.forEach((l, i) => {
@@ -247,13 +246,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const had = items.find((x) => x.product_id === p.id);
-      if (had) had.quantity = fitQty(had, had.quantity + l.quantity);
+      if (had) had.quantity = fitQty(had.quantity + l.quantity);
       else items.push({ product_id: p.id, name: p.name, price: l.price, list_price: p.selling_price, quantity: l.quantity, gst_percent: p.gst_percent,
         image_path: p.image_path, stock: p.stock + (returning[p.id] ?? 0), unit: p.unit });
     });
     put({ ...blank, customer: inv.customer_id ? { id: inv.customer_id, name: inv.customer_name, phone: inv.customer_phone } : null, items,
       discount: inv.discount, gstRemoved: !!inv.gst_removed,
-      correcting: { id: inv.id, number: inv.invoice_number, until: inv.correct_until ?? "", returning, paid: inv.grand_total,
+      correcting: { id: inv.id, number: inv.invoice_number, until: inv.correct_until ?? "", returning, paid: inv.credit_amount ? inv.paid_amount ?? 0 : inv.grand_total,
         paidBy: inv.payment_method } });
     return [...new Set(skipped)];
   }
@@ -261,12 +260,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const addItem = (item: CartItem) =>
     setItems((prev) => {
       const had = prev.find((i) => i.product_id === item.product_id);
-      if (!had) return [...prev, { ...item, list_price: item.list_price ?? item.price, quantity: fitQty(item, item.quantity) }];
+      if (!had) return [...prev, { ...item, list_price: item.list_price ?? item.price, quantity: fitQty(item.quantity) }];
       const next = { ...had, unit: item.unit ?? had.unit, stock: item.stock ?? had.stock }; // the newer stock count
-      return prev.map((i) => (i === had ? { ...next, quantity: fitQty(next, had.quantity + item.quantity) } : i));
+      return prev.map((i) => (i === had ? { ...next, quantity: fitQty(had.quantity + item.quantity) } : i));
     });
   const setQuantity = (id: string, qty: number) =>
-    setItems((prev) => (qty <= 0 ? prev.filter((i) => i.product_id !== id) : prev.map((i) => (i.product_id === id ? { ...i, quantity: fitQty(i, qty) } : i))));
+    setItems((prev) => (qty <= 0 ? prev.filter((i) => i.product_id !== id) : prev.map((i) => (i.product_id === id ? { ...i, quantity: fitQty(qty) } : i))));
   const setPrice = (id: string, price: number) =>
     setItems((prev) => prev.map((i) => (i.product_id === id ? { ...i, price: Math.max(0, price) } : i)));
   const removeItem = (id: string) => setItems((prev) => prev.filter((i) => i.product_id !== id));

@@ -32,7 +32,7 @@ import { setPendingPhoto } from "@/src/pending-photo";
 import { askOwner, shortWarning } from "@/src/stock";
 import { colors, radius, spacing, touch } from "@/src/theme";
 import type { Product } from "@/src/types";
-import { roundQty, unitShort, wholeUnit } from "@/src/units";
+import { measuredUnit, roundQty, unitShort } from "@/src/units";
 
 const SEARCH_AFTER_MS = 250;
 
@@ -313,10 +313,10 @@ function Found({ product: p, confidence, others, photoUri, onBack, onSearch, onA
   const { can, isOwner } = useAuth();
   const inCart = cart.items.find((i) => i.product_id === p.id)?.quantity ?? 0;
   const back = cart.returning(p.id); // correcting a bill: what that bill took counts as back in stock
-  const stock = roundQty(p.stock + back, false);
-  const whole = wholeUnit(p.unit);
-  const left = Math.max(0, roundQty(stock - inCart, false));
-  const qty = whole ? 1 : Math.min(1, left) || 1; // one at a time; 0.5 kg left: 0.5
+  const stock = roundQty(p.stock + back);
+  const measured = measuredUnit(p.unit);
+  const left = Math.max(0, roundQty(stock - inCart));
+  const qty = Math.min(1, left) || 1; // one at a time; 0.5 left: 0.5
   const short = qty > left + 1e-9; // only the owner gets here with more than is left
   const blocked = !isOwner && left <= 0; // an employee can't sell what isn't in stock
   const conf = confidence === "High" ? { text: t("Strong match"), tone: "green" as const }
@@ -347,7 +347,7 @@ function Found({ product: p, confidence, others, photoUri, onBack, onSearch, onA
           <View style={{ flex: 1, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.page }}>
             <T v="label">{t("Price")}</T>
             <T v="title">{formatCurrency(p.selling_price)}</T>
-            {!whole && <T v="caption">{t("per {{unit}}", { unit: unitShort(p.unit) })}</T>}
+            {measured && <T v="caption">{t("per {{unit}}", { unit: unitShort(p.unit) })}</T>}
           </View>
           <View style={{ flex: 1, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: left ? colors.page : "#FDECEC" }}>
             <T v="label">{t("In stock")}</T>
@@ -501,8 +501,8 @@ function NotInStock({ initial, photo, onBack, onAdded, onPick }: {
           placeholder="0" testID="new-price" inputStyle={{ fontSize: 24 }} />
         {mode === "save" && (
           <>
-            <Field label={t("Opening stock (including this sale)")} value={stock} onChangeText={(v) => setStock(v.replace(/\D/g, ""))}
-              keyboardType="number-pad" testID="new-stock" error={!stockOk ? t("Must be at least {{n}} for this order", { n: qty }) : undefined} />
+            <Field label={t("Opening stock (including this sale)")} value={stock} onChangeText={(v) => setStock(v.replace(/[^0-9.]/g, ""))}
+              keyboardType="decimal-pad" testID="new-stock" error={!stockOk ? t("Must be at least {{n}} for this order", { n: qty }) : undefined} />
             <CategoryPicker value={categoryId} onChange={setCategoryId} />
           </>
         )}

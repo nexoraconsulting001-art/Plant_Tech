@@ -14,7 +14,7 @@ import { Badge, BottomBar, Button, Chip, ErrorView, Header, Icon, LoadingView, M
 import { formatCurrency, formatDate, formatQty, formatQtyUnit } from "@/src/format";
 import { colors, fonts, radius, spacing, touch } from "@/src/theme";
 import type { Product, StockEntry } from "@/src/types";
-import { roundQty, unitLabel, unitShort, wholeUnit } from "@/src/units";
+import { measuredUnit, roundQty, unitLabel, unitShort } from "@/src/units";
 
 type Change = "add" | "remove";
 
@@ -52,7 +52,7 @@ export default function ProductDetail() {
               <View style={{ flex: 1, gap: spacing.xs, justifyContent: "center" }}>
                 <T v="title" style={{ fontSize: 24, lineHeight: 30 }} testID="product-title">{p.name}</T>
                 <T v="small">{[p.category ? t(p.category) : t("No category"), p.gst_percent ? t("{{n}}% GST", { n: p.gst_percent }) : "",
-                  wholeUnit(p.unit) ? "" : t("Sold by {{unit}}", { unit: unitShort(p.unit) })].filter(Boolean).join(" · ")}</T>
+                  measuredUnit(p.unit) ? t("Sold by {{unit}}", { unit: unitShort(p.unit) }) : ""].filter(Boolean).join(" · ")}</T>
                 {p.image_source === "library" && <T v="caption">{t("Shared picture")}</T>}
               </View>
             </View>
@@ -61,7 +61,7 @@ export default function ProductDetail() {
               <View style={{ flex: 1, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: 2 }}>
                 <T v="label">{t("Price")}</T>
                 <T v="title">{formatCurrency(p.selling_price)}</T>
-                {!wholeUnit(p.unit) && <T v="caption">{t("per {{unit}}", { unit: unitShort(p.unit) })}</T>}
+                {measuredUnit(p.unit) && <T v="caption">{t("per {{unit}}", { unit: unitShort(p.unit) })}</T>}
                 {isOwner && !!p.cost_price && <T v="caption">{t("Cost {{c}} · visible only to you", { c: formatCurrency(p.cost_price) })}</T>}
               </View>
               <View style={{ flex: 1, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, gap: 2,
@@ -127,12 +127,11 @@ function StockSheet({ product: p, kind, onClose, onDone }: { product: Product; k
   const [text, setText] = useState("1");
   const [reason, setReason] = useState(REASONS[0]);
   const [busy, setBusy] = useState(false);
-  const whole = wholeUnit(p.unit); // pieces: whole numbers only
   const n = Number(text) || 0;
   const max = adding ? 100000 : p.stock;
   const ok = n > 0 && n <= max;
-  const after = roundQty(adding ? p.stock + n : p.stock - n, false);
-  const set = (v: number) => setText(formatQty(Math.max(0, Math.min(whole ? Math.floor(max) : max, roundQty(v, whole)))));
+  const after = roundQty(adding ? p.stock + n : p.stock - n);
+  const set = (v: number) => setText(formatQty(Math.max(0, Math.min(max, roundQty(v)))));
 
   async function save() {
     setBusy(true);
@@ -163,8 +162,8 @@ function StockSheet({ product: p, kind, onClose, onDone }: { product: Product; k
           <Icon name="minus" size={32} color={colors.ink} />
         </Pressable>
         <View style={{ alignItems: "center", gap: 2 }}>
-          <TextInput value={text} onChangeText={(v) => setText(whole ? v.replace(/\D/g, "") : v.replace(/[^0-9.]/g, ""))}
-            keyboardType={whole ? "number-pad" : "decimal-pad"} selectTextOnFocus
+          <TextInput value={text} onChangeText={(v) => setText(v.replace(/[^0-9.]/g, ""))}
+            keyboardType="decimal-pad" selectTextOnFocus
             maxFontSizeMultiplier={MAX_FONT_SCALE} testID="stock-qty" accessibilityLabel={t("How many")}
             style={{ width: 120, height: 72, textAlign: "center", fontFamily: fonts.display, fontSize: 40, color: colors.ink,
               borderWidth: 2, borderColor: ok ? colors.green : colors.red, borderRadius: radius.lg }} />

@@ -15,10 +15,12 @@ import { Permission, useAuth } from "@/src/auth";
 import { BrandMark } from "@/src/components/brand";
 import { confirm } from "@/src/confirm";
 import { LanguageSheet, useLanguage } from "@/src/components/language";
+import { useWhatsAppChoice, WhatsAppSheet } from "@/src/components/whatsapp-sheet";
 import { Icon, IconName, Row, Screen, T } from "@/src/components/ui";
 import { formatPhone, plural } from "@/src/format";
 import { colors, radius, spacing } from "@/src/theme";
 import { resetTo } from "@/src/nav";
+import { canChooseWhatsApp } from "@/src/whatsapp";
 
 function MenuIcon({ name, tint = colors.greenTint, color = colors.green }: { name: IconName; tint?: string; color?: string }) {
   return (
@@ -34,6 +36,8 @@ export default function More() {
   const { user, isOwner, can, logout } = useAuth();
   const language = useLanguage();
   const [choosing, setChoosing] = useState(false);
+  const wa = useWhatsAppChoice();
+  const [choosingWa, setChoosingWa] = useState(false);
   const legal = useLegalLinks();
   const open = (url: string) => WebBrowser.openBrowserAsync(url).catch(() => {});
   const staff = useQuery<any[]>({ queryKey: ["staff"], queryFn: () => apiGet("/staff"), enabled: isOwner });
@@ -109,6 +113,10 @@ export default function More() {
           left={<MenuIcon name="lock-reset" tint={colors.page} color={colors.inkSoft} />} chevron onPress={() => router.push("/more/password")} />
         <Row title={t("Language")} subtitle={language.label} left={<MenuIcon name="translate" tint={colors.page} color={colors.inkSoft} />}
           chevron onPress={() => setChoosing(true)} testID="more-language" />
+        {canChooseWhatsApp && (
+          <Row title={t("WhatsApp app")} subtitle={wa.label} left={<MenuIcon name="whatsapp" tint={colors.page} color={colors.inkSoft} />}
+            chevron onPress={() => setChoosingWa(true)} testID="more-whatsapp" />
+        )}
         {!!legal.privacy && (
           <Row title={t("Privacy policy")} left={<MenuIcon name="shield-lock-outline" tint={colors.page} color={colors.inkSoft} />}
             right={<Icon name="open-in-new" size={22} color={colors.muted} />} onPress={() => open(legal.privacy)} testID="more-privacy" />
@@ -129,6 +137,7 @@ export default function More() {
         </View>
       </ScrollView>
       <LanguageSheet visible={choosing} onClose={() => setChoosing(false)} />
+      <WhatsAppSheet visible={choosingWa} onClose={() => setChoosingWa(false)} choice={wa.choice} onPick={wa.set} />
     </Screen>
   );
 }

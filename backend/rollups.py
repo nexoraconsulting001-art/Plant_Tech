@@ -6,7 +6,7 @@ totals, Home's today card and the sales report read a few documents instead of e
     day = await rollups.read_day(db, business_id, "2026-11-02")   # None: rollups are off, read the bills
 
 Two collections:
-- `daily_sales`, _id "<business_id>:<date_key>": orders, paise, profit, by_method.<Cash|UPI|Card>,
+- `daily_sales`, _id "<business_id>:<date_key>": orders, paise, profit, by_method.<Cash|UPI|Card|Credit>,
   by_user.<user id> (with its own by_method) and by_hour.h<00-23> (IST hour of the sale). Each part has
   {orders, paise}. Money is whole paise (bills are rounded to the paisa), so adding and taking away a bill
   always comes back to exactly 0; profit is in rupees (it comes from purchase costs, which are not rounded).
@@ -44,13 +44,14 @@ log = logging.getLogger("rollups")
 
 SALES, ITEMS = "daily_sales", "daily_item_sales"
 LIVE = {"status": {"$ne": "Cancelled"}}  # the same as sales.LIVE (not imported: sales.py imports this module)
-METHODS = ("Cash", "UPI", "Card")
+METHODS = ("Cash", "UPI", "Card", "Credit")
 REBUILD_DAY_TIMEOUT = 60  # seconds for one shop-day's rebuild transaction (a request's transaction gets 10 s)
 REBUILD_FIND_TIMEOUT = 600  # seconds to find one shop's days to rebuild (or the list of shops)
 REBUILD_SHOPS_AT_ONCE = 8  # shops rebuilt side by side (each one's days one after another)
 PROGRESS_EVERY = 50  # a "shops rebuilt" log line every this many shops
 # The bill fields changes() reads
-BILL_FIELDS = {"_id": 0, "business_id": 1, "date_key": 1, "grand_total": 1, "payment_method": 1, "created_by.id": 1,
+BILL_FIELDS = {"_id": 0, "business_id": 1, "date_key": 1, "grand_total": 1, "payment_method": 1, "credit_amount": 1,
+               "created_by.id": 1,
                "created_at": 1, "first_billed_at": 1, "items.name": 1, "items.quantity": 1, "items.price": 1,
                "items.net": 1, "items.tax": 1, "items.cost_price": 1}
 
@@ -93,16 +94,29 @@ def _sold_hour(inv: dict) -> int:
     return datetime.fromisoformat(inv.get("first_billed_at") or inv["created_at"]).astimezone(IST).hour
 
 
+def method_parts(inv: dict) -> dict[str, int]:
+    """Paise per payment method: what was paid now under the bill's method, the credit part under "Credit" (a bill
+    in full on credit is all "Credit"). A bill is one order of each method it has (the Orders filters count so)."""
+    total, credit = _paise(inv["grand_total"]), _paise(inv.get("credit_amount"))
+    method = inv.get("payment_method") or "Cash"
+    parts = {} if method == "Credit" else {method: total - credit}
+    if credit or method == "Credit":
+        parts["Credit"] = credit if method != "Credit" else total
+    return parts
+
+
 def changes(inv: dict) -> tuple[dict, dict]:
     """What one bill adds: ({dotted daily_sales field: amount}, {item name: {lines, qty_milli, paise}})."""
     one = {"orders": 1, "paise": _paise(inv["grand_total"])}
-    method = field(inv.get("payment_method", "Cash"))
     user = field((inv.get("created_by") or {}).get("id"))
     day = {}
-    for prefix in ("", f"by_method.{method}.", f"by_user.{user}.", f"by_user.{user}.by_method.{method}.",
-                   f"by_hour.h{_sold_hour(inv):02d}."):
+    for prefix in ("", f"by_user.{user}.", f"by_hour.h{_sold_hour(inv):02d}."):
         for k, v in one.items():
             day[prefix + k] = v
+    for m, paise in method_parts(inv).items():
+        for prefix in (f"by_method.{field(m)}.", f"by_user.{user}.by_method.{field(m)}."):
+            day[prefix + "orders"] = 1
+            day[prefix + "paise"] = paise
     profit = 0.0
     items: dict[str, dict] = {}
     for it in inv.get("items", []):

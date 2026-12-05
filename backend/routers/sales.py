@@ -7,6 +7,11 @@ after the owner saw "Stock will go to -2" and went ahead). The stock then goes b
 keeps `short_qty`, how much of it was not in stock. Everyone else, and app versions that don't send
 `allow_short`, get the usual 400 out_of_stock.
 
+Credit (routers/ledger.py): `payment_method` "Credit" puts the whole bill on the customer's credit; Cash / UPI /
+Card with `paid_amount` less than the total is a part payment and the rest is on credit. Such a bill keeps
+`paid_amount` and `credit_amount` (bills paid in full have neither) and its credit part goes into the customer's
+ledger in the bill's transaction; a cancel or correction takes it back the same way.
+
 UPI bills keep the UPI ID the money was paid to (`upi_id`): the one the app showed in the QR when it is one of the
 shop's, else the shop's default (also for app versions that don't send it).
 
@@ -55,12 +60,12 @@ from common import date_key, money, new_id, normalize_in_phone, now_iso
 from db import get_db, in_transaction
 from errors import AppError
 from fast_json import respond
-from routers import carts, customers
+from routers import carts, customers, ledger
 from routers.business import shop_upis
 from routers.products import context
 from settings import get_settings
 from stock import STOCK_EPS, history_row, notify_after, settle_stock, write_history
-from units import check_quantity, count, unit_of
+from units import count, qty_text, unit_of
 
 router = APIRouter(prefix="/api", tags=["sales"])
 public_router = APIRouter(tags=["public"])
@@ -86,7 +91,8 @@ class InvoiceIn(BaseModel):
     customer_name: str = Field("", max_length=80)
     customer_phone: str = Field("", max_length=20)
     discount: float = Field(0, ge=0, le=MAX_DISCOUNT, allow_inf_nan=False)
-    payment_method: Literal["Cash", "UPI", "Card"] = "Cash"
+    payment_method: Literal["Cash", "UPI", "Card", "Credit"] = "Cash"
+    paid_amount: float | None = Field(None, ge=0, le=MAX_DISCOUNT, allow_inf_nan=False)  # part payment; None = in full
     gst_removed: bool = False  # owner only: same total, no GST on this bill (BILL_WITHOUT_GST, decision D6)
     allow_short: bool = False  # owner only: bill even if stock goes below zero (ignored for employees)
     upi_id: str | None = Field(None, max_length=80)  # UPI only: the shop's UPI ID shown in the QR
@@ -133,7 +139,8 @@ LIVE = {"status": {"$ne": "Cancelled"}}  # what sales, reports and totals count:
 def _summary(inv: dict) -> dict:
     return {k: inv.get(k) for k in ("id", "invoice_number", "customer_name", "customer_phone", "grand_total",
                                     "payment_method", "created_at", "created_by", "replaced_by", "replaces")} | {
-        "status": inv.get("status") or "Paid", "items_count": sum(count(i) for i in inv.get("items", []))}
+        **({"credit_amount": inv["credit_amount"], "paid_amount": inv.get("paid_amount", 0)} if inv.get("credit_amount") else {}),
+        "status": inv.get("status") or "Paid", "items_count": round(sum(count(i) for i in inv.get("items", [])), 3)}
 
 
 def _counter_id(business_id: str) -> str:
@@ -175,10 +182,8 @@ async def _prepare(db, user: dict, body: InvoiceIn) -> _Bill:
             raise AppError(400, "1 item in this order is no longer in your products.", "product_missing")
         raise AppError(400, "{{n}} items in this order are no longer in your products.", "product_missing", n=len(missing))
     units = [unit_of(products[l.product_id].get("unit") if l.product_id else l.unit) for l in body.items]
-    for l, unit in zip(body.items, units):
-        check_quantity(unit, l.quantity, l.name.strip())
 
-    paid_to = await _paid_to(db, bid, body.upi_id) if body.payment_method == "UPI" else ""
+    paid_to = await _paid_to(db, bid, body.upi_id) if body.payment_method == "UPI" and body.paid_amount != 0 else ""
 
     # Every bill has a customer (name + phone): a saved one, or a new one made from the phone and name.
     customer, new_customer = None, None
@@ -229,7 +234,7 @@ class StockMove:
 
     def _short(self, pid: str, stock: float, back: float, names: dict | None) -> AppError:
         return AppError(400, "Only {{n}} {{name}} left in stock.", "out_of_stock",
-                        n=f"{round(stock + back, 3):g}", name=(names or {}).get(pid, ""))
+                        n=qty_text(stock + back), name=(names or {}).get(pid, ""))
 
     @staticmethod
     def _deltas(wanted: dict[str, float], give_back: dict[str, float]) -> dict[str, float]:
@@ -337,12 +342,14 @@ async def _save(db, session, user: dict, body: InvoiceIn, bill: _Bill, short: di
     customer = await _customer_for(db, session, bill)
     customer_id, customer_name, phone = customer["id"], customer["name"], customer.get("phone", "")
     bid = user["business_id"]
+    method, paid, credit = paid_split(body, totals["grand_total"])
     invoice = {
         "id": invoice_id, "business_id": bid, "invoice_number": await _next_number(db, bid, session), "items": lines,
-        **totals, "payment_method": body.payment_method, "status": "Paid", "gst_removed": bill.gst_removed,
+        **totals, "payment_method": method, "status": "Paid", "gst_removed": bill.gst_removed,
+        **({"paid_amount": paid, "credit_amount": credit} if credit else {}),
         "customer_id": customer_id, "customer_name": customer_name, "customer_phone": phone or "",
         "customer_address": customer.get("address", ""),  # as it was on the day: editing the customer later leaves bills as they were
-        **({"upi_id": bill.paid_to} if bill.paid_to else {}),
+        **({"upi_id": bill.paid_to} if bill.paid_to and method == "UPI" else {}),
         "created_by": {"id": user["id"], "name": user.get("name", "")},
         "public_token": secrets.token_urlsafe(16), "date_key": date_key(), "created_at": now_iso(), **extra,
     }
@@ -352,7 +359,28 @@ async def _save(db, session, user: dict, body: InvoiceIn, bill: _Bill, short: di
         await db.customers.update_one({"id": customer_id, "business_id": bid},
                                       {"$inc": {"total_purchases": invoice["grand_total"], "purchase_count": 1},
                                        "$set": {"last_purchase_at": invoice["created_at"]}}, session=session)
+    if credit:
+        await ledger.add_entry(db, session, user, bid, customer_id, "sale", credit, bill=invoice)
     return invoice
+
+
+def paid_split(body: InvoiceIn, total: float) -> tuple[str, float, float]:
+    """(payment method, paid now, on credit). Credit: nothing paid now. Cash / UPI / Card: paid_amount (at most the
+    total), or all of it; nothing paid now makes it a Credit bill."""
+    if body.payment_method == "Credit":
+        paid = 0.0
+    else:
+        paid = total if body.paid_amount is None else min(money(body.paid_amount), total)
+    credit = money(total - paid)
+    method = "Credit" if credit and not paid else body.payment_method
+    return method, money(paid), credit
+
+
+async def _take_back_credit(db, session, user: dict, inv: dict, kind: str):
+    """A cancelled or corrected bill's credit part leaves the customer's balance (ledger entry `kind`)."""
+    if inv.get("credit_amount") and inv.get("customer_id"):
+        await ledger.add_entry(db, session, user, inv["business_id"], inv["customer_id"], kind, -inv["credit_amount"],
+                               bill=inv)
 
 
 # ---- Idempotency-Key (see the module notes and idempotency.py)
@@ -361,7 +389,7 @@ def _fingerprint(body: InvoiceIn) -> str:
     """What the bill is: its lines, customer, discount, payment method and GST choice. Not allow_short or upi_id:
     "Bill anyway" resends the same order with allow_short, and that must still find the bill."""
     return idempotency.fingerprint(body, {"items", "customer_id", "customer_name", "customer_phone", "discount",
-                                          "payment_method", "gst_removed"})
+                                          "payment_method", "paid_amount", "gst_removed"})
 
 
 def _keyed(db, user: dict, key: str | None, route: str, invoice_id: str, fingerprint: str, work):
@@ -491,6 +519,7 @@ async def cancel_invoice(invoice_id: str, body: CancelIn, owner: dict = Depends(
         await move.take({}, True, give_back=_quantities(inv.get("items", [])))
         await write_history(db, move.rows("bill_cancel", f"Bill {no} cancelled", bill=no), session)
         await _take_off_customer(db, session, inv)
+        await _take_back_credit(db, session, owner, inv, "cancel")
         await rollups.apply(session, db, inv, -1)
         return await db.invoices.find_one({"id": inv["id"], "business_id": inv["business_id"]}, {"_id": 0},
                                           session=session), move.changes()
@@ -527,6 +556,7 @@ async def correct_invoice(invoice_id: str, body: CorrectIn, response: Response,
         wanted, back = _quantities(body.items), _quantities(old.get("items", []))
         await move.check(wanted, bill.allow_short, back, names)  # before the old bill is touched (laptops: no transaction)
         await _mark_cancelled(db, session, old, owner, body.reason.strip())
+        await _take_back_credit(db, session, owner, old, "correct")  # before the new bill's own credit entry
         short = await move.take(wanted, bill.allow_short, give_back=back, names=names)
         invoice = await _save(db, session, owner, body, bill, short, invoice_id_new,
                               replaces={"id": old["id"], "invoice_number": old["invoice_number"]},
@@ -577,7 +607,9 @@ def _filters(user: dict, day: str, date_from: str, date_to: str, method: str, ma
         q["date_key"] = day
     elif date_from or date_to:
         q["date_key"] = {k: v for k, v in (("$gte", date_from), ("$lte", date_to)) if v}
-    if method:
+    if method == "Credit":  # every bill with a credit part, part payments too
+        q["credit_amount"] = {"$gt": 0}
+    elif method:
         q["payment_method"] = method
     if made_by and _sees_all(user):
         q["created_by.id"] = made_by
@@ -596,7 +628,7 @@ def date_q():  # a fresh Query per parameter: FastAPI must not share one between
 
 
 def method_q():
-    return Query("", pattern="^(Cash|UPI|Card)?$")
+    return Query("", pattern="^(Cash|UPI|Card|Credit)?$")
 
 
 @router.get("/invoices")
