@@ -92,6 +92,11 @@ export default function More() {
               <Row title={t("Shared pictures")} subtitle={t("Visible to app administrators only")} chevron testID="more-library"
                 left={<MenuIcon name="image-multiple" tint={colors.amberTint} color={colors.amber} />} onPress={() => router.push("/more/library")} />
             )}
+            {user?.is_admin && (
+              // English only: admins read it, shops never see it (owner, 6 Dec 2026)
+              <Row title="App overview" subtitle="Shops, bills and sales across the app" chevron testID="more-overview"
+                left={<MenuIcon name="chart-bar" tint={colors.greenTint} color={colors.green} />} onPress={() => router.push("/more/overview")} />
+            )}
           </>
         ) : (
           <View style={{ gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
