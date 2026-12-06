@@ -7,10 +7,10 @@ NurseryPOS runs on the **shared** Oracle VM (`svc-agent`, `140.238.251.141`). Ot
 | Branch | `main` | `staging` |
 | URL | **https://nurserypos.140-238-251-141.sslip.io** | **https://nurserypos-staging.140-238-251-141.sslip.io** |
 | Port (127.0.0.1 only) | 8120 | 8130 |
-| Folder on the VM | `~/Plant_Tech` | `~/Plant_Tech-staging` |
-| Compose project / volumes | `nurserypos` (`nurserypos_mongo`, `nurserypos_data`) | `nurserypos-staging` (its own database) |
+| Folder on the VM | `~/harahisaab-prod` | `~/harahisaab-staging` |
+| Compose project / volumes | `harahisaab-prod`; volumes keep their old names (`nurserypos_mongo`, `nurserypos_data`, via `VOLUME_PREFIX=nurserypos`) | `harahisaab-staging` (`VOLUME_PREFIX=nurserypos-staging`, its own database) |
 | Photos (R2 bucket `nurserypos-photos`) | folder `nurserypos/` | folder `nurserypos-staging/` |
-| Secrets | `~/Plant_Tech/deploy/.env` | `~/Plant_Tech-staging/deploy/.env` (plus `PROJECT_NAME`, `HOST_PORT`, `STORAGE_PREFIX`) |
+| Secrets | `~/harahisaab-prod/deploy/.env` | `~/harahisaab-staging/deploy/.env` (plus `PROJECT_NAME`, `HOST_PORT`, `STORAGE_PREFIX`) |
 | GitHub Environment | `production` (a required reviewer approves each deploy) | `staging` |
 | App | "NurseryPOS" (`eas build --profile prod-apk`) | "NurseryPOS QA" (`eas build --profile staging`) |
 
@@ -24,19 +24,19 @@ Health: `curl 127.0.0.1:8120/readyz` (or `8130`) returns `{"ok":true,"checks":{"
 
 Only changes under `backend/`, `deploy/` or the workflows trigger a deploy. App (screen) changes need a new APK instead.
 
-**What `deploy.sh` does** (by hand: `~/Plant_Tech/deploy/deploy.sh prod` or `~/Plant_Tech-staging/deploy/deploy.sh staging`):
+**What `deploy.sh` does** (by hand: `~/harahisaab-prod/deploy/deploy.sh prod` or `~/harahisaab-staging/deploy/deploy.sh staging`):
 1. Syncs the folder to its branch and re-runs the new copy of itself.
 2. Builds the image on the VM (default), or pulls `GHCR_IMAGE:<commit>` when `.env` has `IMAGE_SOURCE=ghcr`.
 3. Checks the settings (`python -m settings`) and runs the migrations (`python -m migrations up`) in one-off containers, while the old version keeps serving. A failure here stops the deploy with nothing swapped.
 4. Swaps `web` and `worker`, then waits up to 90 s for `/readyz` to answer 200 three times in a row.
 5. If the new version is not ready, it puts the previous image back by itself, waits until that is ready, and exits 1 (the Actions run goes red).
 
-Rollback by hand: `deploy/deploy.sh staging rollback` (the image that ran before the last deploy) or `deploy/deploy.sh staging rollback <commit sha>` (any of the last four). The log of every deploy is in `~/.nurserypos/<staging|prod>/deploy.log`.
+Rollback by hand: `deploy/deploy.sh staging rollback` (the image that ran before the last deploy) or `deploy/deploy.sh staging rollback <commit sha>` (any of the last four). The log of every deploy is in `~/.harahisaab/<staging|prod>/deploy.log`.
 
 **The deploy key:**
 - GitHub secret `NURSERYPOS_DEPLOY_KEY`; the private half is `~/.ssh/nurserypos_deploy` on Shashank's PC.
-- It's locked in the VM's `~/.ssh/authorized_keys` to `~/bin/nurserypos-ci-deploy` (a copy of `deploy/ci-deploy`). It can only ask for `staging` or `prod` (and `staging rollback` / `prod rollback` once the new copy is installed), and gets no shell.
-- After changing `deploy/ci-deploy`, install it again: `install -m 755 ~/Plant_Tech/deploy/ci-deploy ~/bin/nurserypos-ci-deploy`. The workflow only sends `staging` or `prod`, so the old copy keeps working until then.
+- It's locked in the VM's `~/.ssh/authorized_keys` to `~/bin/harahisaab-ci-deploy` (a copy of `deploy/ci-deploy`). It can only ask for `staging` or `prod` (and `staging rollback` / `prod rollback` once the new copy is installed), and gets no shell.
+- After changing `deploy/ci-deploy`, install it again: `install -m 755 ~/harahisaab-prod/deploy/ci-deploy ~/bin/harahisaab-ci-deploy`. The workflow only sends `staging` or `prod`, so the old copy keeps working until then.
 - To revoke it, delete that line from `authorized_keys`.
 
 ## First deploy
@@ -48,8 +48,8 @@ ssh -i "$env:USERPROFILE\.ssh\oracle-svc-agent.key" ubuntu@140.238.251.141
 Then, on the VM:
 ```bash
 free -h                                     # check there's room; Mongo + Redis + API + worker need about 1.5 GB
-git clone https://github.com/nexoraconsulting001-art/Plant_Tech.git ~/Plant_Tech
-cd ~/Plant_Tech/deploy
+git clone https://github.com/nexoraconsulting001-art/Plant_Tech.git ~/harahisaab-prod
+cd ~/harahisaab-prod/deploy
 cp .env.example .env
 openssl rand -hex 32                        # copy this: it's your JWT_SECRET
 nano .env                                   # fill in ANTHROPIC_API_KEY, JWT_SECRET, R2_*, ENV (never commit)
@@ -68,7 +68,7 @@ Check it from outside:
 
 ## Logs
 ```bash
-cd ~/Plant_Tech/deploy
+cd ~/harahisaab-prod/deploy
 docker compose logs -f web                  # one JSON line per request; "Claude ... in=… out=…" lines show tokens per scan
 docker compose logs -f worker               # daily summary and other background jobs
 docker compose restart web
@@ -79,7 +79,7 @@ docker compose restart web
 ## Backups
 `deploy/backup.sh` dumps MongoDB (one consistent point in time), encrypts it with age, copies it off the VM with rclone (R2 or B2) and pings a heartbeat. One-time setup and the monthly restore drill (`deploy/restore-drill.sh`) are in [docs/RUNBOOK.md](../docs/RUNBOOK.md#backups).
 ```bash
-crontab -e   # add:  0 2 * * * /home/ubuntu/Plant_Tech/deploy/backup.sh >> /home/ubuntu/Plant_Tech/deploy/backup.log 2>&1
+crontab -e   # add:  0 2 * * * /home/ubuntu/harahisaab-prod/deploy/backup.sh >> /home/ubuntu/harahisaab-prod/deploy/backup.log 2>&1
 ```
 Until `BACKUP_AGE_RECIPIENTS_FILE` is set it still makes the plain local dump it always made (kept 14 days in `deploy/backups/`) and reports a failure, so the heartbeat stays red until backups leave the VM.
 
@@ -89,10 +89,10 @@ owner 9654346434). Every day at 5:30 am India time all its dates move forward on
 and nothing looks old. Seeding and removing touch only rows marked `demo`; the refresh moves every date in that
 shop, so it refuses to run on a shop without demo data.
 ```bash
-cd ~/Plant_Tech-staging/deploy
+cd ~/harahisaab-staging/deploy
 docker compose exec web python demo_data.py seed --phone <owner phone>    # once (--force starts again)
-crontab -e   # add (the VM runs on UTC):  0 0 * * * bash /home/ubuntu/Plant_Tech-staging/deploy/demo-refresh.sh staging <owner phone> >> /home/ubuntu/nurserypos-demo.log 2>&1
-#              production (only into a new, empty shop):  2 0 * * * bash /home/ubuntu/Plant_Tech/deploy/demo-refresh.sh prod <owner phone> >> /home/ubuntu/nurserypos-demo-prod.log 2>&1
+crontab -e   # add (the VM runs on UTC):  0 0 * * * bash /home/ubuntu/harahisaab-staging/deploy/demo-refresh.sh staging <owner phone> >> /home/ubuntu/harahisaab-demo-staging.log 2>&1
+#              production (only into a new, empty shop):  2 0 * * * bash /home/ubuntu/harahisaab-prod/deploy/demo-refresh.sh prod <owner phone> >> /home/ubuntu/harahisaab-demo-prod.log 2>&1
 docker compose exec web python demo_data.py remove --phone <owner phone>  # take the demo data out again
 ```
 

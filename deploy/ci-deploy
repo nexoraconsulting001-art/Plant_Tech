@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # Forced command for the GitHub Actions deploy key. Install once on the VM:
-#   install -m 755 deploy/ci-deploy ~/bin/nurserypos-ci-deploy
+#   install -m 755 deploy/ci-deploy ~/bin/harahisaab-ci-deploy
 # and in ~/.ssh/authorized_keys:
-#   command="/home/ubuntu/bin/nurserypos-ci-deploy",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... nurserypos-deploy
+#   command="/home/ubuntu/bin/harahisaab-ci-deploy",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... nurserypos-deploy
 # The key can only ask for "staging" or "prod" (deploy the branch's newest commit), or "staging rollback" /
 # "prod rollback" (the image that ran before); it never gets a shell. The workflow only ever sends the first two,
 # so an older installed copy of this file keeps working.
+# Folders: ~/harahisaab-staging and ~/harahisaab-prod, or the old ~/Plant_Tech-staging and ~/Plant_Tech while only
+# those exist on the server (before the switch-over, docs/RUNBOOK.md, Renaming).
 set -euo pipefail
+new_or_old() { if [ ! -e "$1" ] && [ -e "$2" ]; then echo "$2"; else echo "$1"; fi; }
+QA=$(new_or_old "$HOME/harahisaab-staging" "$HOME/Plant_Tech-staging")
+PROD=$(new_or_old "$HOME/harahisaab-prod" "$HOME/Plant_Tech")
 case "${SSH_ORIGINAL_COMMAND:-}" in
-  staging)          exec "$HOME/Plant_Tech-staging/deploy/deploy.sh" staging ;;
-  prod)             exec "$HOME/Plant_Tech/deploy/deploy.sh" prod ;;
-  "staging rollback") exec "$HOME/Plant_Tech-staging/deploy/deploy.sh" staging rollback ;;
-  "prod rollback")    exec "$HOME/Plant_Tech/deploy/deploy.sh" prod rollback ;;
+  staging)          exec "$QA/deploy/deploy.sh" staging ;;
+  prod)             exec "$PROD/deploy/deploy.sh" prod ;;
+  "staging rollback") exec "$QA/deploy/deploy.sh" staging rollback ;;
+  "prod rollback")    exec "$PROD/deploy/deploy.sh" prod rollback ;;
   *) echo "refused: this key can only run 'staging', 'prod', 'staging rollback' or 'prod rollback'" >&2; exit 1 ;;
 esac

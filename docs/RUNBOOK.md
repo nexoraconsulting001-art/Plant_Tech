@@ -8,8 +8,8 @@ Server layout and first-time setup: [deploy/README.md](../deploy/README.md). The
 |---|---|---|
 | Branch / GitHub Environment | `main` / `production` (approval needed) | `staging` / `staging` |
 | API | `PUBLIC_URL` variable, today https://nurserypos.140-238-251-141.sslip.io | https://nurserypos-staging.140-238-251-141.sslip.io |
-| On the VM | `~/Plant_Tech`, port 8120, project `nurserypos` | `~/Plant_Tech-staging`, port 8130, project `nurserypos-staging` |
-| Deploy log | `~/.nurserypos/prod/deploy.log` | `~/.nurserypos/staging/deploy.log` |
+| On the VM | `~/harahisaab-prod`, port 8120, project `harahisaab-prod` (before the rename: `~/Plant_Tech`, `nurserypos`) | `~/harahisaab-staging`, port 8130, project `harahisaab-staging` (before: `~/Plant_Tech-staging`, `nurserypos-staging`) |
+| Deploy log | `~/.harahisaab/prod/deploy.log` | `~/.harahisaab/staging/deploy.log` |
 
 Service targets (decision D13, to confirm): 99.9% monthly uptime, p95 bill save under 500 ms.
 On call: _name and phone to be filled in by the owner_ (paged by the uptime monitor).
@@ -49,22 +49,22 @@ behind the load balancer (scaling step 3).
 
 ### By hand on the VM
 ```bash
-~/Plant_Tech-staging/deploy/deploy.sh staging          # or ~/Plant_Tech/deploy/deploy.sh prod
-tail -n 20 ~/.nurserypos/staging/deploy.log
+~/harahisaab-staging/deploy/deploy.sh staging          # or ~/harahisaab-prod/deploy/deploy.sh prod
+tail -n 20 ~/.harahisaab/staging/deploy.log
 ```
 
 ### Daily rollups (`REPORTS_FROM_ROLLUPS`)
 Home's today card, the Orders totals, the sales report and the 9 pm summary read `daily_sales` and
 `daily_item_sales` when `REPORTS_FROM_ROLLUPS=1`. Every bill of this version updates them, but a version without
 `backend/rollups.py` (the one before WP-2) does not. Such a version serves bills while the first deploy migrates, and
-again after a rollback to it. `deploy.sh` notes the first such day in `~/.nurserypos/<target>/rollups-stale-since`.
+again after a rollback to it. `deploy.sh` notes the first such day in `~/.harahisaab/<target>/rollups-stale-since`.
 After the next good swap it runs `python rollups.py rebuild --touched-since <that day>`. That rebuilds every shop's
 days from that day minus 7 (bills can be corrected for 7 days) and then deletes the note. If the rebuild fails, the
 deploy still keeps the new version but exits 1, and the next deploy tries again. To run it by hand:
 ```bash
-cd ~/Plant_Tech/deploy
-docker compose run --rm --no-deps migrate python rollups.py rebuild --touched-since "$(cat ~/.nurserypos/prod/rollups-stale-since)"
-rm ~/.nurserypos/prod/rollups-stale-since
+cd ~/harahisaab-prod/deploy
+docker compose run --rm --no-deps migrate python rollups.py rebuild --touched-since "$(cat ~/.harahisaab/prod/rollups-stale-since)"
+rm ~/.harahisaab/prod/rollups-stale-since
 docker compose run --rm --no-deps migrate python rollups.py rebuild   # every day of every shop (slow; always safe)
 ```
 A full rebuild takes about 20 ms per shop-day on an idle MongoDB (a year of 1000 shops: about 2 hours one by one;
@@ -79,7 +79,7 @@ Admin rights (the shared picture library) are a flag on the login. Migration 080
 `ADMIN_PHONES` that already have a login. On a new database, or for a new admin, the person signs up in the app
 first, and then:
 ```bash
-cd ~/Plant_Tech/deploy
+cd ~/harahisaab-prod/deploy
 docker compose run --rm --no-deps migrate python -m manage_users admin grant <phone>
 docker compose run --rm --no-deps migrate python -m manage_users admin list
 ```
@@ -102,12 +102,39 @@ docker compose run --rm --no-deps migrate python -m manage_users admin list
 
 ### Copy QA into production (one time, the pilots' move)
 `deploy/copy-qa-to-prod.sh` (run on the VM from production's checkout, after QA and production run the same server
-code): pauses both, backs up both databases to `~/.nurserypos/copies/<time>/`, replaces production's database with
+code): pauses both, backs up both databases to `~/.harahisaab/copies/<time>/`, replaces production's database with
 QA's, copies QA's R2 photos into production's folder and re-points the copied records (`backend/env_copy.py`),
 removes QA-app phones from notifications, compares every collection's record count, and starts both again (QA also
 after a failure). It refuses: different server code, a wrong `ENV` on either side, a shared photo folder, a
 database other than the VM's own, a running demo refresh. Production's settings for its first deploy come from
 QA's with `deploy/prod-env-from-qa.sh`. The whole plan, with the owner's steps: `docs/PROD-RELEASE.md`.
+
+### Renaming nurserypos to harahisaab (one time, owner's go 6 Dec 2026)
+Folders `~/Plant_Tech-staging` -> `~/harahisaab-staging` and `~/Plant_Tech` -> `~/harahisaab-prod`, projects
+`nurserypos-staging` -> `harahisaab-staging` and `nurserypos` -> `harahisaab-prod`, state `~/.nurserypos/<target>`
+-> `~/.harahisaab/<target>`. The data volumes keep their names (`VOLUME_PREFIX` in `deploy/.env`): nothing is
+copied. The web addresses, the port, the photo folder (`STORAGE_PREFIX`) and the Caddy site files stay as they
+are. The scripts use the old folder while only the old one exists, so a deploy works before and after.
+
+QA first, then production; production needs these deploy files on `main` first. Per target (QA shown; production:
+`Plant_Tech`, `harahisaab-prod`, `nurserypos`, `prod`), downtime about a minute:
+```
+cd ~/Plant_Tech-staging/deploy && grep -q VOLUME_PREFIX compose.yaml   # the new deploy files are here
+./backup.sh || true                                                     # a fresh dump first
+docker compose stop                                                     # old project (stop, never down)
+cp -p .env .env.before-rename
+sed -i 's/^PROJECT_NAME=.*/PROJECT_NAME=harahisaab-staging/' .env && echo VOLUME_PREFIX=nurserypos-staging >> .env
+for t in latest rollback; do docker tag nurserypos-staging-api:$t harahisaab-staging-api:$t; done
+mv ~/Plant_Tech-staging ~/harahisaab-staging
+mkdir -p ~/.harahisaab && mv ~/.nurserypos/staging ~/.harahisaab/staging
+cd ~/harahisaab-staging/deploy && docker compose up -d --no-build      # same version, new name, same data
+curl -s 127.0.0.1:8130/readyz
+docker compose -p nurserypos-staging rm -f                              # the old, stopped containers only
+```
+Then the cron lines (section 3, One-time setup, step 6) and, once, the deploy key's forced command:
+`install -m 755 ~/harahisaab-staging/deploy/ci-deploy ~/bin/harahisaab-ci-deploy` and in `~/.ssh/authorized_keys`
+`command="/home/ubuntu/bin/harahisaab-ci-deploy"` (copy the file first). Back: `docker compose stop`, move the
+folder and the state back, `.env.before-rename` back to `.env`, `docker compose up -d --no-build` in the old folder.
 
 ---
 
@@ -118,9 +145,9 @@ the run log and `docker compose logs --tail 100 web`.
 
 **By hand, the image** (the code was ready but is wrong):
 ```bash
-~/Plant_Tech/deploy/deploy.sh prod rollback              # the image that ran before the last deploy
+~/harahisaab-prod/deploy/deploy.sh prod rollback              # the image that ran before the last deploy
 docker image ls nurserypos-api                           # images kept: :latest, :rollback and the last four commits
-~/Plant_Tech/deploy/deploy.sh prod rollback <commit sha> # any of those
+~/harahisaab-prod/deploy/deploy.sh prod rollback <commit sha> # any of those
 ```
 The checkout stays on the new commit, so the next push deploys again: revert the bad commit on `main` (pull
 request) as the follow-up. A rollback to an image from before the worker (no `worker.py`) starts `web` alone. A
@@ -141,6 +168,12 @@ Until the database moves to Atlas (whose continuous backup with point-in-time re
 with [age](https://github.com/FiloSottile/age) on the way to disk, copies it to a bucket outside the VM with
 [rclone](https://rclone.org), checks the copy and pings a heartbeat.
 
+**Without encryption (the owner's choice on 6 Dec 2026, while there are few test users):** skip steps 1 and 2's
+`age` parts and set `BACKUP_UNENCRYPTED=1` in `deploy/.env` (with `BACKUP_RCLONE_REMOTE`). The plain gzip dump
+(`.archive.gz` + `.sha256`) is uploaded instead; only the bucket's access key protects it, so keep that token
+limited to the backup bucket. Restore: `docker compose exec -T mongo mongorestore --archive --gzip --oplogReplay
+--drop < backups/<file>.archive.gz`. Adding keys later needs no other change: a set `BACKUP_AGE_RECIPIENTS_FILE` wins.
+
 ### One-time setup
 1. **Key pair, on the owner's laptop (not the VM):** `age-keygen -o hara-hisaab-backup.agekey`. Keep the file in the
    password manager and one offline copy. The line `# public key: age1...` is the recipient.
@@ -156,10 +189,10 @@ with [age](https://github.com/FiloSottile/age) on the way to disk, copies it to 
    period; `BACKUP_HEARTBEAT_URL` = its URL, `BACKUP_HEARTBEAT_FAIL_URL` = its `/fail` URL.
 6. **Cron** (re-add after rebuilding a VM; cron jobs are not in git):
    ```
-   0 2 * * * /home/ubuntu/Plant_Tech/deploy/backup.sh >> /home/ubuntu/Plant_Tech/deploy/backup.log 2>&1
-   30 2 * * * /home/ubuntu/Plant_Tech-staging/deploy/backup.sh >> /home/ubuntu/Plant_Tech-staging/deploy/backup.log 2>&1
-   0 0 * * * bash /home/ubuntu/Plant_Tech-staging/deploy/demo-refresh.sh staging 9654346434 >> /home/ubuntu/nurserypos-demo.log 2>&1
-   2 0 * * * bash /home/ubuntu/Plant_Tech/deploy/demo-refresh.sh prod 9654346434 >> /home/ubuntu/nurserypos-demo-prod.log 2>&1
+   0 2 * * * /home/ubuntu/harahisaab-prod/deploy/backup.sh >> /home/ubuntu/harahisaab-prod/deploy/backup.log 2>&1
+   30 2 * * * /home/ubuntu/harahisaab-staging/deploy/backup.sh >> /home/ubuntu/harahisaab-staging/deploy/backup.log 2>&1
+   0 0 * * * bash /home/ubuntu/harahisaab-staging/deploy/demo-refresh.sh staging 9654346434 >> /home/ubuntu/harahisaab-demo-staging.log 2>&1
+   2 0 * * * bash /home/ubuntu/harahisaab-prod/deploy/demo-refresh.sh prod 9654346434 >> /home/ubuntu/harahisaab-demo-prod.log 2>&1
    ```
 7. Run `deploy/backup.sh` once by hand and check: a `.age` file in `deploy/backups/`, the same file in the bucket,
    the heartbeat green.
@@ -191,7 +224,7 @@ WhatsApp copies still exist). Only with the owner's decision, and announce it fi
 
 **Self-hosted MongoDB (compose):**
 ```bash
-cd ~/Plant_Tech/deploy
+cd ~/harahisaab-prod/deploy
 docker compose stop web worker                     # nothing writes while restoring (Caddy shows 503)
 ./backup.sh                                        # a last backup of the current state, whatever it is
 # copy the chosen .age file and the private key to the VM for this step only, then:
@@ -216,7 +249,7 @@ deploy) -> restore the latest backup as above (or point at Atlas) -> cron jobs (
 ### First 10 minutes
 1. **Is it down for everyone?** `curl -s https://<api>/readyz` and the uptime monitor. `{"checks":{"mongo":"down"}}`
    or `"storage":"down"` says which part.
-2. **Did something just change?** The last deploy (`tail ~/.nurserypos/prod/deploy.log`, Actions). If the trouble
+2. **Did something just change?** The last deploy (`tail ~/.harahisaab/prod/deploy.log`, Actions). If the trouble
    started with it: roll back first (section 2), investigate after.
 3. **Errors:** Sentry for the release; `docker compose logs --since 15m web | grep '"level": "error"'`.
 4. **Resources:** `docker compose ps`, `docker stats --no-stream`, `df -h`, `free -h`. Other sites on the shared VM

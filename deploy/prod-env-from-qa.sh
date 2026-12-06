@@ -15,8 +15,9 @@
 # --again: make it again over a file that already says ENV=production.
 set -euo pipefail
 
-QA_ENV=${QA_ENV:-$HOME/Plant_Tech-staging/deploy/.env}
-PROD_ENV=${PROD_ENV:-$HOME/Plant_Tech/deploy/.env}
+new_or_old() { if [ ! -e "$1" ] && [ -e "$2" ]; then echo "$2"; else echo "$1"; fi; }
+QA_ENV=${QA_ENV:-$(new_or_old "$HOME/harahisaab-staging" "$HOME/Plant_Tech-staging")/deploy/.env}
+PROD_ENV=${PROD_ENV:-$(new_or_old "$HOME/harahisaab-prod" "$HOME/Plant_Tech")/deploy/.env}
 PROD_URL=${PROD_URL:-https://nurserypos.140-238-251-141.sslip.io}
 
 die() { echo "STOPPED: $*" >&2; exit 1; }

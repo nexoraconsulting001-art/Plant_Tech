@@ -2,7 +2,7 @@
 # Deploy Hara Hisaab (NurseryPOS) on the VM:
 #   deploy.sh staging | deploy.sh prod         deploy the newest commit of the branch
 #   deploy.sh staging rollback [<sha>]         put back the image that ran before the last deploy (or the one of <sha>)
-# Also run by the GitHub Actions deploy key through ~/bin/nurserypos-ci-deploy (deploy/ci-deploy).
+# Also run by the GitHub Actions deploy key through ~/bin/harahisaab-ci-deploy (deploy/ci-deploy).
 #
 # A deploy, step by step (the old version keeps serving until step 4):
 #   1. sync the checkout to its branch, then re-run the freshly checked-out copy of this script
@@ -16,15 +16,21 @@
 # because a rollback runs the old code on the migrated database. See docs/RUNBOOK.md.
 #
 # Images are tagged <project>-api:<sha>; the newest few stay for manual rollbacks. State (the last good commit,
-# a deploy log) lives in ~/.nurserypos/<target>/, outside the checkout.
+# a deploy log) lives in ~/.harahisaab/<target>/, outside the checkout.
+# Folders: ~/harahisaab-staging and ~/harahisaab-prod. A server not yet switched over from the old names
+# (~/Plant_Tech-staging, ~/Plant_Tech, ~/.nurserypos) keeps using those (docs/RUNBOOK.md, Renaming).
 set -euo pipefail
+
+# The new name, or the old one while only the old one exists on this server
+new_or_old() { if [ ! -e "$1" ] && [ -e "$2" ]; then echo "$2"; else echo "$1"; fi; }
 
 TARGET=${1:-}
 ACTION=${2:-deploy}
 usage() { echo "usage: deploy.sh staging|prod [rollback [<sha>]]" >&2; exit 2; }
 case "$TARGET" in
-  staging) DIR="${NURSERYPOS_DIR:-$HOME/Plant_Tech-staging}"; BRANCH=staging ;;
-  prod)    DIR="${NURSERYPOS_DIR:-$HOME/Plant_Tech}";         BRANCH=main ;;
+  staging) DIR="${NURSERYPOS_DIR:-$(new_or_old "$HOME/harahisaab-staging" "$HOME/Plant_Tech-staging")}"
+           BRANCH=staging ;;
+  prod)    DIR="${NURSERYPOS_DIR:-$(new_or_old "$HOME/harahisaab-prod" "$HOME/Plant_Tech")}"; BRANCH=main ;;
   *) usage ;;
 esac
 case "$ACTION" in deploy|rollback) ;; *) usage ;; esac
@@ -46,7 +52,11 @@ READY_TIMEOUT=${READY_TIMEOUT:-90}        # seconds the new version gets to answ
 READY_STREAK=${READY_STREAK:-3}           # answers in a row: a container that crashes after one is not ready
 KEEP_IMAGES=${KEEP_IMAGES:-4}             # <project>-api:<sha> images kept for manual rollbacks
 IMAGE="$PROJECT-api"                      # compose.yaml: image ${PROJECT_NAME}-api:latest
-STATE="${NURSERYPOS_STATE:-$HOME/.nurserypos}/$TARGET"
+if [ -n "${NURSERYPOS_STATE:-}" ]; then
+  STATE="$NURSERYPOS_STATE/$TARGET"
+else
+  STATE=$(new_or_old "$HOME/.harahisaab/$TARGET" "$HOME/.nurserypos/$TARGET")
+fi
 mkdir -p "$STATE"
 SHA=$(git rev-parse HEAD)
 export GIT_SHA="$SHA"                     # the release in Sentry and the logs (compose build arg)

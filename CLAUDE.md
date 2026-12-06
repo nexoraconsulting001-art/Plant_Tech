@@ -37,6 +37,10 @@ owns ports 80/443. Each app binds `127.0.0.1:<port>` only. Never start another C
 never `docker compose down -v`. Ports taken: 8000, 8080, 8100, 8110, 8120 (Hara Hisaab prod), 8130 (Hara Hisaab
 staging); check `ss -ltn` before picking a new one. Deploys go through GitHub Actions on push; a cloud session
 has no SSH access to the VM.
+- **Server commands (owner's OK, 6 Dec 2026):** a local session on the owner's PC may run commands on the VM itself
+  (`ssh -i ~/.ssh/oracle-svc-agent.key ubuntu@140.238.251.141`). Never print secrets from `deploy/.env` (names
+  only), the owner still enters keys, and the rules above still hold: no data deletes or wipes, no
+  `docker compose down -v`, nothing that touches the other apps on the VM.
 
 ## Checks before a commit
 - **Backend** (`backend/`): needs MongoDB 7 as a replica set (transactions). As in CI:

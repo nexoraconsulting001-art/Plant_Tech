@@ -1,6 +1,7 @@
 # NurseryPOS (Hara Hisaab) on the shared Oracle VM (see DEPLOYMENT-GUIDE.md). Port 8120, localhost only:
 # the VM's shared Caddy is the way in (add-site.sh nurserypos proxy 8120).
-# PROJECT_NAME / HOST_PORT come from deploy/.env (staging: nurserypos-staging / 8130).
+# PROJECT_NAME / HOST_PORT come from deploy/.env (production: harahisaab-prod / 8120, staging: harahisaab-staging /
+# 8130; before the rename nurserypos and nurserypos-staging).
 #
 # Services (one image for web, worker and migrate):
 #   mongo    MongoDB 7 as a single-node replica set "rs0" (transactions need one). The health check starts the
@@ -124,7 +125,10 @@ services:
     stop_grace_period: 30s
     deploy: { replicas: 1, resources: { limits: { cpus: "1", memory: 512m, pids: 256 } } }
 
+# The volumes keep their data under the name they were made with. VOLUME_PREFIX in deploy/.env keeps the old
+# project's volumes after a rename (2026: nurserypos -> harahisaab-prod, nurserypos-staging -> harahisaab-staging):
+# the data stays where it is, nothing is copied. Without it the names are the project's own, as Compose makes them.
 volumes:
-  data: {}
-  mongo: {}
-  redis: {}
+  data: { name: "${VOLUME_PREFIX:-${PROJECT_NAME:-nurserypos}}_data" }
+  mongo: { name: "${VOLUME_PREFIX:-${PROJECT_NAME:-nurserypos}}_mongo" }
+  redis: { name: "${VOLUME_PREFIX:-${PROJECT_NAME:-nurserypos}}_redis" }

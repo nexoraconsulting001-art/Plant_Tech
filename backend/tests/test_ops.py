@@ -95,16 +95,24 @@ def test_scripts_parse(script):
     assert r.returncode == 0, r.stderr
 
 
+def test_compose_keeps_the_volumes_of_a_renamed_project():
+    volumes = yaml.safe_load((DEPLOY / "compose.yaml").read_text())["volumes"]
+    for v in ("data", "mongo", "redis"):
+        assert volumes[v]["name"] == "${VOLUME_PREFIX:-${PROJECT_NAME:-nurserypos}}_" + v
+
+
 @needs_bash
-def test_ci_deploy_runs_only_the_known_commands(tmp_path):
-    for target, folder in (("staging", "Plant_Tech-staging"), ("prod", "Plant_Tech")):
+@pytest.mark.parametrize("qa, prod",[("harahisaab-staging", "harahisaab-prod"),
+                                      ("Plant_Tech-staging", "Plant_Tech")])  # before the server's switch-over
+def test_ci_deploy_runs_only_the_known_commands(tmp_path, qa, prod):
+    for folder in (qa, prod):
         script = tmp_path / folder / "deploy" / "deploy.sh"
         script.parent.mkdir(parents=True)
-        script.write_text('#!/usr/bin/env bash\necho "deploy.sh $*"\n', newline="\n")
+        script.write_text(f'#!/usr/bin/env bash\necho "{folder} deploy.sh $*"\n', newline="\n")
         script.chmod(0o755)
     env = {**os.environ, "HOME": str(tmp_path)}
-    for command, expect in (("staging", "deploy.sh staging"), ("prod", "deploy.sh prod"),
-                            ("staging rollback", "deploy.sh staging rollback")):
+    for command, expect in (("staging", f"{qa} deploy.sh staging"), ("prod", f"{prod} deploy.sh prod"),
+                            ("staging rollback", f"{qa} deploy.sh staging rollback")):
         r = subprocess.run([BASH, str(DEPLOY / "ci-deploy")], env={**env, "SSH_ORIGINAL_COMMAND": command},
                            capture_output=True, text=True)
         assert r.returncode == 0 and r.stdout.strip() == expect, (command, r.stdout, r.stderr)
@@ -439,3 +447,47 @@ def test_production_settings_are_made_from_qas(tmp_path):
     assert r.returncode == 1 and "not staging" in r.stderr
     r = subprocess.run([BASH, str(script), "--again"], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0 and "STORAGE_PREFIX=nurserypos-prod" in prod.read_text()  # QA keeps the default folder
+
+
+def _backup_run(tmp_path, env_lines: str):
+    """backup.sh in a scratch deploy folder, with stand-ins for docker and rclone on PATH; returns the run, rclone's
+    recorded calls and the backups folder."""
+    deploy = tmp_path / "deploy"
+    deploy.mkdir()
+    shutil.copy(DEPLOY / "backup.sh", deploy / "backup.sh")
+    (deploy / ".env").write_text(env_lines, newline="\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "rclone-calls.txt"
+    (bin_dir / "docker").write_text('#!/usr/bin/env bash\nhead -c 4096 /dev/zero\n', newline="\n")
+    (bin_dir / "rclone").write_text(f'#!/usr/bin/env bash\necho "$*" >> "{calls.as_posix()}"\n', newline="\n")
+    for f in bin_dir.iterdir():
+        f.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"}
+    r = subprocess.run([BASH, str(deploy / "backup.sh")], env=env, capture_output=True, text=True, timeout=60)
+    return r, (calls.read_text() if calls.exists() else ""), deploy / "backups"
+
+
+@needs_bash
+def test_backup_unencrypted_uploads_the_plain_dump(tmp_path):
+    r, calls, backups = _backup_run(tmp_path, "BACKUP_UNENCRYPTED=1\nBACKUP_RCLONE_REMOTE=r2-backup:hh/prod\n")
+    assert r.returncode == 0, r.stderr
+    assert "backup ok: nurserypos-" in r.stdout and ".archive.gz " in r.stdout
+    assert "without encryption" in r.stderr and "FAILED" not in r.stderr
+    dumps = sorted(p.name for p in backups.iterdir())
+    assert len(dumps) == 2 and dumps[0].endswith(".archive.gz") and dumps[1] == dumps[0] + ".sha256"
+    assert f"copyto --quiet backups/{dumps[0]} r2-backup:hh/prod/{dumps[0]}" in calls
+    assert f"r2-backup:hh/prod/{dumps[1]}" in calls and "check --quiet --one-way" in calls
+
+
+@needs_bash
+def test_backup_unencrypted_without_a_remote_fails(tmp_path):
+    r, calls, _ = _backup_run(tmp_path, "BACKUP_UNENCRYPTED=1\n")
+    assert r.returncode == 1 and "needs BACKUP_RCLONE_REMOTE" in r.stderr and calls == ""
+
+
+@needs_bash
+def test_backup_without_keys_or_choice_stays_local_and_alerts(tmp_path):
+    r, calls, backups = _backup_run(tmp_path, "BACKUP_RCLONE_REMOTE=r2-backup:hh/prod\n")
+    assert r.returncode == 1 and "not encrypted or off the VM" in r.stderr and calls == ""
+    assert len(list(backups.iterdir())) == 1

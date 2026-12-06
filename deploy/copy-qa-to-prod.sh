@@ -18,11 +18,13 @@
 #  8. starts production again and checks it answers; QA is started again in every case, also after a failure.
 # Nothing is deleted for good: production's old data is in the backup of step 3.
 #
-# Settings: QA_DIR and PROD_DIR (defaults ~/Plant_Tech-staging and ~/Plant_Tech), each with deploy/.env.
+# Settings: QA_DIR and PROD_DIR (defaults ~/harahisaab-staging and ~/harahisaab-prod, or the old ~/Plant_Tech-staging
+# and ~/Plant_Tech while only those exist), each with deploy/.env.
 set -euo pipefail
+new_or_old() { if [ ! -e "$1" ] && [ -e "$2" ]; then echo "$2"; else echo "$1"; fi; }
 
-QA_DIR=${QA_DIR:-$HOME/Plant_Tech-staging}
-PROD_DIR=${PROD_DIR:-$HOME/Plant_Tech}
+QA_DIR=${QA_DIR:-$(new_or_old "$HOME/harahisaab-staging" "$HOME/Plant_Tech-staging")}
+PROD_DIR=${PROD_DIR:-$(new_or_old "$HOME/harahisaab-prod" "$HOME/Plant_Tech")}
 YES=0
 [ "${1:-}" = "--yes" ] && YES=1
 
@@ -118,7 +120,7 @@ finish() {
   fi
 }
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-OUT="$HOME/.nurserypos/copies/$STAMP"
+OUT="$(new_or_old "$HOME/.harahisaab" "$HOME/.nurserypos")/copies/$STAMP"
 mkdir -p "$OUT" && chmod 700 "$OUT"
 trap finish EXIT
 
