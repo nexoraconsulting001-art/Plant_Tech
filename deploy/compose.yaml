@@ -14,6 +14,9 @@
 # ENV defaults to staging here; production's deploy/.env sets ENV=production (and the checks that come with it).
 # Process limits go in deploy.resources.limits.pids only: Docker Compose refuses a project that also sets
 # pids_limit ("can't set distinct values on 'pids_limit' and 'deploy.resources.limits.pids'").
+# No memory caps (the VM's Deployment Guide, section 4 item 6, owner 7 Dec 2026): memory is watched on Grafana's
+# "My apps" dashboard instead, which emails when the app passes its budget, the label monitor.memory_budget_mb on
+# web. CPU and process limits stay.
 name: ${PROJECT_NAME:-nurserypos}
 
 x-api: &api
@@ -52,7 +55,7 @@ services:
       retries: 10
     init: true
     stop_grace_period: 30s
-    deploy: { resources: { limits: { memory: 1g, pids: 512 } } }
+    deploy: { resources: { limits: { pids: 512 } } }
     logging: *logging
 
   redis:
@@ -67,7 +70,7 @@ services:
       retries: 5
     init: true
     stop_grace_period: 30s
-    deploy: { resources: { limits: { cpus: "0.5", memory: 192m, pids: 128 } } }
+    deploy: { resources: { limits: { cpus: "0.5", pids: 128 } } }
     logging: *logging
 
   # A volume made by the old image (which ran as root) belongs to root; the image now runs as uid 10001.
@@ -86,7 +89,7 @@ services:
     depends_on:
       mongo: { condition: service_healthy }
       data-owner: { condition: service_completed_successfully }
-    deploy: { resources: { limits: { cpus: "1", memory: 512m } } }
+    deploy: { resources: { limits: { cpus: "1" } } }
 
   web:
     <<: *api
@@ -95,6 +98,7 @@ services:
       PORT: "8120"
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
     ports: ["127.0.0.1:${HOST_PORT:-8120}:8120"]
+    labels: { monitor.memory_budget_mb: "3000" }  # the dashboard's alert line for this app; caps nothing
     depends_on:
       mongo: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -107,7 +111,7 @@ services:
       retries: 3
     stop_grace_period: 30s
     # at most the VM's CPUs: Docker refuses a limit above them (the shared VM has 1); a bigger VM sets WEB_CPUS
-    deploy: { resources: { limits: { cpus: "${WEB_CPUS:-1}", memory: 1g, pids: 512 } } }
+    deploy: { resources: { limits: { cpus: "${WEB_CPUS:-1}", pids: 512 } } }
 
   worker:
     <<: *api
@@ -123,7 +127,7 @@ services:
       start_period: 30s
       retries: 3
     stop_grace_period: 30s
-    deploy: { replicas: 1, resources: { limits: { cpus: "1", memory: 512m, pids: 256 } } }
+    deploy: { replicas: 1, resources: { limits: { cpus: "1", pids: 256 } } }
 
 # The volumes keep their data under the name they were made with. VOLUME_PREFIX in deploy/.env keeps the old
 # project's volumes after a rename (2026: nurserypos -> harahisaab-prod, nurserypos-staging -> harahisaab-staging):
