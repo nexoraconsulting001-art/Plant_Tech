@@ -183,7 +183,9 @@ limited to the backup bucket. Restore: `docker compose exec -T mongo mongorestor
    rule: delete after 35 days. B2 or AWS: turn on Object Lock (compliance mode, 35 days) so a stolen VM key cannot
    delete backups. R2: an API token with Object Read & Write on that one bucket only.
 4. **rclone remote:** `rclone config` -> new remote `r2-backup`, type `s3`, provider `Cloudflare`, the token's keys,
-   endpoint `https://<account id>.r2.cloudflarestorage.com`, and `no_check_bucket = true`. Set
+   endpoint `https://<account id>.r2.cloudflarestorage.com`, `no_check_bucket = true` and `no_head = true`, and no
+   `acl` line. Ubuntu's rclone 1.60 gets "501 NotImplemented" from R2 on the check after each upload without
+   `no_head` (set up 7 Dec 2026, the owner typed the keys). Set
    `BACKUP_RCLONE_REMOTE=r2-backup:hara-hisaab-backups/prod` (staging: `.../staging`).
 5. **Heartbeat:** a heartbeat monitor in Better Stack or Healthchecks.io expecting one ping a day with a 2 h grace
    period; `BACKUP_HEARTBEAT_URL` = its URL, `BACKUP_HEARTBEAT_FAIL_URL` = its `/fail` URL.
