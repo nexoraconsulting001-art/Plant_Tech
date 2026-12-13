@@ -16,13 +16,13 @@ that sends METRICS_TOKEN. With several gunicorn workers set PROMETHEUS_MULTIPROC
 """
 import hmac
 import ipaddress
+import json
 import logging
 import re
 import sys
 import time
 from contextvars import ContextVar
 
-import orjson
 import sentry_sdk
 import structlog
 from asgi_correlation_id import correlation_id
@@ -47,7 +47,8 @@ def _add_request(_logger, _method, event: dict) -> dict:
 
 
 def _dumps(obj, **_kw) -> str:
-    return orjson.dumps(obj, default=str).decode()
+    # the standard library: orjson 3.13.0 (the latest) has four open advisories, PYSEC-2026-4403..4406, 13 Dec 2026
+    return json.dumps(obj, default=str, ensure_ascii=False, separators=(",", ":"))
 
 
 # Tracebacks never carry local variables (passwords, PINs, phone numbers, tokens; and slow: rich printed ~8,600
