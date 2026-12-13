@@ -1,10 +1,11 @@
 # Checks on every pull request and push. Branch protection should require the single "CI result" check.
 #   backend   ruff, then pytest on a real MongoDB 7 replica set (transactions work as in production)
+#   screens   the screen tests (e2e/, docs/TEST-CATALOGUE.md): the app's web build in a browser on a local test server
 #   audit     pip-audit on both lock files (known vulnerabilities in pinned Python packages)
 #   image     build the API image and scan it with Trivy (HIGH/CRITICAL with a fix available fail)
 #   secrets   gitleaks over the commits this push or pull request adds
 #   app       tsc, eslint, the Hindi completeness check and expo-doctor
-# Also called by deploy.yml (scope "backend-tests": only the backend job) before every deploy, and weekly so a
+# Also called by deploy.yml (scope "backend-tests": the backend and screens jobs) before every deploy, and weekly so a
 # newly published vulnerability shows up even when nobody pushes.
 # Every action is pinned by commit SHA (the tag is in the comment); Dependabot proposes updates.
 name: CI
@@ -18,7 +19,7 @@ on:
   workflow_call:
     inputs:
       scope:
-        description: "all, or backend-tests (deploy gate: ruff and pytest only)"
+        description: "all, or backend-tests (deploy gate: ruff, pytest and the screen tests)"
         type: string
         default: all
 
@@ -65,7 +66,84 @@ jobs:
         working-directory: backend
         env:
           MONGO_URL: mongodb://127.0.0.1:27017/?replicaSet=rs0
-        run: python -m pytest -q
+        run: python -m pytest -q --junitxml=results/server.xml
+      - name: Keep the results for the release report (deploy.yml, report job)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: server-results
+          path: backend/results/server.xml
+          if-no-files-found: ignore
+          retention-days: 30
+
+  screens:
+    # docs/TEST-CATALOGUE.md, section 1: a robot taps through the app's web build against the local test server
+    # (backend/tests/devserver.py: a fresh database, the demo shop, a fake Claude). Never QA or production.
+    name: Screen tests (the app in a browser)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DEV_DEMO_PASSWORD: e2e-demo-pass  # the local test server's throwaway demo login, not a secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.lock
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+      - name: Every screen test in the catalogue has its test, and every test its row
+        run: node e2e/check-catalogue.mjs
+      - name: Install the server (pinned, with hashes)
+        run: pip install --require-hashes --no-deps -r backend/requirements-dev.lock
+      - name: Start MongoDB 7 as a single-node replica set
+        run: |
+          docker run -d --name mongo -p 127.0.0.1:27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all
+          for _ in $(seq 1 30); do
+            if docker exec mongo mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: '127.0.0.1:27017'}]}).ok }; db.hello().isWritablePrimary || quit(1)" >/dev/null 2>&1; then
+              echo "replica set rs0 has a primary"; exit 0
+            fi
+            sleep 2
+          done
+          docker logs mongo; exit 1
+      - name: Start the local test server (port 8001)
+        env:
+          DEV_MONGO_URL: mongodb://127.0.0.1:27017/?replicaSet=rs0
+        run: |
+          nohup python backend/tests/devserver.py > devserver.log 2>&1 &
+          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8001/health >/dev/null 2>&1 && exit 0; sleep 2; done
+          cat devserver.log; exit 1
+      - name: Build the app for the browser, pointed at the test server
+        working-directory: frontend
+        env:
+          EXPO_PUBLIC_BACKEND_URL: http://localhost:8001
+        run: |
+          yarn install --frozen-lockfile --non-interactive
+          npx expo export --platform web --output-dir dist
+      - name: Run the screen tests
+        working-directory: e2e
+        env:
+          CI: "true"
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Keep the results and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: screen-results
+          path: |
+            e2e/results/
+            e2e/report/
+            e2e/test-results/
+            devserver.log
+          if-no-files-found: ignore
+          retention-days: 30
 
   audit:
     name: Python dependency audit
@@ -161,7 +239,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [backend, audit, image, secrets, app]
+    needs: [backend, screens, audit, image, secrets, app]
     runs-on: ubuntu-24.04
     steps:
       - name: All checks passed (skipped ones count as passed)

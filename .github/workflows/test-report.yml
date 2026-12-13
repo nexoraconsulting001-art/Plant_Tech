@@ -1,0 +1,48 @@
+# The release test report (docs/TEST-CATALOGUE.md): called after the tests of a release run (deploy.yml,
+# eas-update.yml, eas-build.yml). Reads the server and screen test results of the same run and emails them to
+# vars.REPORT_EMAIL, passed or failed, with QA or PRODUCTION in the subject (owner, 13 Dec 2026). The email uses the
+# Gmail app password in the secret GMAIL_APP_PASSWORD; without it, or without the variable, only the run summary.
+name: Test report
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "QA or PRODUCTION (the email's subject)"
+        type: string
+        required: true
+      override_reason:
+        description: "A release-anyway run: the reason the person releasing gave"
+        type: string
+        default: ""
+    secrets:
+      GMAIL_APP_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  email:
+    name: Email the test results
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        continue-on-error: true  # a run that stopped before any test: the report says which layer did not run
+        with:
+          pattern: "*-results"
+          path: results
+      - name: Report
+        env:
+          ENV_LABEL: ${{ inputs.environment }}
+          OVERRIDE_REASON: ${{ inputs.override_reason }}
+          COMMIT: ${{ github.sha }}
+          COMMIT_TITLE: ${{ github.event.head_commit.message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT_EMAIL: ${{ vars.REPORT_EMAIL }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: python3 .github/scripts/test_report.py results

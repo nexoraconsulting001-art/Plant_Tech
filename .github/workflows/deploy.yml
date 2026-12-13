@@ -20,6 +20,13 @@ on:
     branches: [staging, main]
     paths: ["backend/**", "deploy/**", ".github/workflows/deploy.yml", ".github/workflows/ci.yml"]
   workflow_dispatch:
+    inputs:
+      release_anyway_reason:
+        # docs/TEST-CATALOGUE.md: a failing test stops the release; the person releasing may still release with a
+        # reason (it goes into the report email). Production still waits for the reviewer's approval.
+        description: "Release anyway: why, if tests fail (empty: a normal deploy that stops on a failing test)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -30,10 +37,21 @@ concurrency:
 
 jobs:
   test:
-    # ruff and pytest on a real MongoDB replica set (the backend job of ci.yml)
+    # ruff and pytest on a real MongoDB replica set, and the screen tests (the backend and screens jobs of ci.yml)
     uses: ./.github/workflows/ci.yml
     with:
       scope: backend-tests
+
+  report:
+    # every release run emails its test results, passed or failed, QA or PRODUCTION in the subject
+    needs: [test]
+    if: always() && (github.ref_name == 'main' || github.ref_name == 'staging')
+    uses: ./.github/workflows/test-report.yml
+    with:
+      environment: ${{ github.ref_name == 'main' && 'PRODUCTION' || 'QA' }}
+      override_reason: ${{ needs.test.result != 'success' && inputs.release_anyway_reason || '' }}
+    secrets:
+      GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
 
   image:
     # arm64 image for the VM, pushed to GHCR tagged with the commit SHA (production always; staging when asked)
@@ -79,9 +97,11 @@ jobs:
 
   deploy:
     needs: [test, image]
-    # the image job is skipped for staging unless STAGING_IMAGE_SOURCE=ghcr; a failed image build stops the deploy
+    # the image job is skipped for staging unless STAGING_IMAGE_SOURCE=ghcr; a failed image build stops the deploy.
+    # Failing tests stop it too, unless the run was started by hand with a "release anyway" reason.
     if: >-
-      !cancelled() && needs.test.result == 'success' && needs.image.result != 'failure'
+      !cancelled() && needs.image.result != 'failure'
+      && (needs.test.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.release_anyway_reason != ''))
       && (github.ref_name == 'main' || github.ref_name == 'staging')
     runs-on: ubuntu-24.04
     timeout-minutes: 30

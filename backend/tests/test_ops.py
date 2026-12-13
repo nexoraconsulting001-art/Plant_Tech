@@ -50,13 +50,64 @@ def test_ci_runs_every_check_and_one_result_gates_the_merge():
     on = ci[True]  # PyYAML reads the key `on` as True
     assert {"pull_request", "push", "workflow_call"} <= set(on)
     jobs = ci["jobs"]
-    assert {"backend", "audit", "image", "secrets", "app", "result"} <= set(jobs)
+    assert {"backend", "screens", "audit", "image", "secrets", "app", "result"} <= set(jobs)
     text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
     for check in ("ruff check", "python -m pytest", "replSet rs0", "pip-audit", "trivy-action", "gitleaks",
-                  "tsc --noEmit", "eslint app src", "i18n:check", "expo-doctor"):
+                  "tsc --noEmit", "eslint app src", "i18n:check", "expo-doctor", "check-catalogue.mjs",
+                  "playwright test", "--junitxml=results/server.xml"):
         assert check in text, check
-    assert set(jobs["result"]["needs"]) == {"backend", "audit", "image", "secrets", "app"}
+    assert set(jobs["result"]["needs"]) == {"backend", "screens", "audit", "image", "secrets", "app"}
     assert jobs["result"]["if"] == "always()"
+    # the deploy gate (scope backend-tests) runs the screen tests too: only the other checks are skipped there
+    assert "if" not in jobs["screens"] and "if" not in jobs["backend"]
+
+
+def test_every_release_emails_its_tests_and_failing_tests_stop_it_unless_released_anyway():
+    """docs/TEST-CATALOGUE.md (owner, 13 Dec 2026): a report email per release run, QA or PRODUCTION in the subject,
+    and a failing test stops the release unless the person releasing gives a reason."""
+    for name, gate in (("deploy.yml", "deploy"), ("eas-update.yml", "publish"), ("eas-build.yml", "build")):
+        wf = _workflow(name)
+        jobs = wf["jobs"]
+        tests = "test" if "test" in jobs else "checks"
+        report = jobs["report"]
+        assert report["uses"] == "./.github/workflows/test-report.yml" and report["needs"] == [tests], name
+        assert "always()" in report["if"], name
+        assert "PRODUCTION" in report["with"]["environment"] and "QA" in report["with"]["environment"], name
+        assert report["secrets"]["GMAIL_APP_PASSWORD"] == "${{ secrets.GMAIL_APP_PASSWORD }}", name
+        assert "release_anyway_reason" in wf[True]["workflow_dispatch"]["inputs"], name
+        cond = jobs[gate]["if"]
+        assert f"needs.{tests}.result == 'success'" in cond and "inputs.release_anyway_reason != ''" in cond, name
+        assert "!cancelled()" in cond, name
+    report = (WORKFLOWS / "test-report.yml").read_text(encoding="utf-8")
+    assert "vars.REPORT_EMAIL" in report and "secrets.GMAIL_APP_PASSWORD" in report
+
+
+def test_the_report_names_the_environment_and_counts_the_failures(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("test_report", ROOT / ".github" / "scripts" / "test_report.py")
+    rep = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rep)
+    (tmp_path / "server-results").mkdir()
+    (tmp_path / "server-results" / "server.xml").write_text(
+        '<testsuites><testsuite><testcase classname="tests.test_sales" name="test_a"/>'
+        '<testcase classname="tests.test_sales" name="test_b"><failure message="boom">trace</failure></testcase>'
+        '<testcase classname="tests.test_gst" name="test_c"><skipped/></testcase></testsuite></testsuites>')
+    (tmp_path / "screen-results" / "results").mkdir(parents=True)
+    (tmp_path / "screen-results" / "results" / "screens.xml").write_text(
+        '<testsuites><testsuite><testcase classname="auth.spec.ts" name="AUTH-01 sign up"/></testsuite></testsuites>')
+    monkeypatch.setenv("ENV_LABEL", "PRODUCTION")
+    monkeypatch.delenv("OVERRIDE_REASON", raising=False)
+    subject, body, ok = rep.build(*rep.read(tmp_path))
+    assert not ok and subject == "[Hara Hisaab] PRODUCTION release blocked: 1 of 3 tests failed"
+    assert "test_b" in body and "boom" in body and "Sign up and login: 1/1" in body
+    monkeypatch.setenv("ENV_LABEL", "QA")
+    (tmp_path / "server-results" / "server.xml").write_text(
+        '<testsuites><testsuite><testcase classname="tests.test_sales" name="test_a"/></testsuite></testsuites>')
+    subject, body, ok = rep.build(*rep.read(tmp_path))
+    assert ok and subject == "[Hara Hisaab] QA tests passed: all 2 of 2"
+    (tmp_path / "screen-results" / "results" / "screens.xml").unlink()
+    subject, _body, ok = rep.build(*rep.read(tmp_path))
+    assert not ok and "screen tests did not run" in subject
 
 
 def test_deploy_tests_first_and_production_waits_for_a_reviewer():

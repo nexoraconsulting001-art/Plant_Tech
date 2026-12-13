@@ -42,6 +42,14 @@ has no SSH access to the VM.
   only), the owner still enters keys, and the rules above still hold: no data deletes or wipes, no
   `docker compose down -v`, nothing that touches the other apps on the VM.
 
+## Tests grow with every feature (owner, 13 Dec 2026)
+- **No feature without its tests.** Every new feature or fix adds its cases to `docs/TEST-CATALOGUE.md` (an ID per
+  case) and the tests themselves: server tests in `backend/tests/`, screen tests in `e2e/tests/` named `"<ID> ..."`.
+  `node e2e/check-catalogue.mjs` keeps the two in step; phone-only checks go in the catalogue's phone checklist.
+- Every release run (deploy, app update, app build) runs all tests and emails the result to the Nexora address
+  (QA or PRODUCTION in the subject). A failing test stops the release; only the person releasing may release
+  anyway, with a reason (the workflow's `release_anyway_reason`).
+
 ## Checks before a commit
 - **Backend** (`backend/`): needs MongoDB 7 as a replica set (transactions). As in CI:
   `docker run -d --name mongo -p 127.0.0.1:27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all`, then

@@ -1,0 +1,13 @@
+{
+  "name": "hara-hisaab-e2e",
+  "private": true,
+  "description": "Screen tests: a robot taps through the web build of the app against the local test server (backend/tests/devserver.py). See docs/TEST-CATALOGUE.md.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "catalogue": "node check-catalogue.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

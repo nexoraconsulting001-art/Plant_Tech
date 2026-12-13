@@ -25,6 +25,12 @@ on:
         description: "What this build is for (shown in the EAS dashboard)"
         type: string
         required: true
+      release_anyway_reason:
+        # docs/TEST-CATALOGUE.md: failing checks or tests stop the build; the person releasing may still build
+        # with a reason (it goes into the report email)
+        description: "Release anyway: why, if tests fail (empty: stop on a failing test)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -37,8 +43,20 @@ jobs:
   checks:
     uses: ./.github/workflows/ci.yml
 
+  report:
+    # the test results by email, passed or failed, QA or PRODUCTION in the subject
+    needs: [checks]
+    if: always()
+    uses: ./.github/workflows/test-report.yml
+    with:
+      environment: ${{ inputs.profile == 'staging' && 'QA' || 'PRODUCTION' }}
+      override_reason: ${{ needs.checks.result != 'success' && inputs.release_anyway_reason || '' }}
+    secrets:
+      GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+
   build:
     needs: checks
+    if: ${{ !cancelled() && (needs.checks.result == 'success' || inputs.release_anyway_reason != '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150  # the free EAS plan can queue a build for a while
     environment: ${{ inputs.profile == 'staging' && 'staging' || 'production' }}
