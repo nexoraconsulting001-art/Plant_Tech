@@ -14,9 +14,9 @@
 # ENV defaults to staging here; production's deploy/.env sets ENV=production (and the checks that come with it).
 # Process limits go in deploy.resources.limits.pids only: Docker Compose refuses a project that also sets
 # pids_limit ("can't set distinct values on 'pids_limit' and 'deploy.resources.limits.pids'").
-# No memory caps (the VM's Deployment Guide, section 4 item 6, owner 7 Dec 2026): memory is watched on Grafana's
-# "My apps" dashboard instead, which emails when the app passes its budget, the label monitor.memory_budget_mb on
-# web. CPU and process limits stay.
+# No memory or CPU caps (owner, 7 and 9 Dec 2026): the app is watched on Grafana's "My apps" dashboard instead,
+# which emails when it passes its memory budget (the label monitor.memory_budget_mb on web). Only the process-count
+# limits (pids) stay: they stop a runaway from filling the VM's process table and never slow the app.
 name: ${PROJECT_NAME:-nurserypos}
 
 x-api: &api
@@ -70,7 +70,7 @@ services:
       retries: 5
     init: true
     stop_grace_period: 30s
-    deploy: { resources: { limits: { cpus: "0.5", pids: 128 } } }
+    deploy: { resources: { limits: { pids: 128 } } }
     logging: *logging
 
   # A volume made by the old image (which ran as root) belongs to root; the image now runs as uid 10001.
@@ -89,7 +89,6 @@ services:
     depends_on:
       mongo: { condition: service_healthy }
       data-owner: { condition: service_completed_successfully }
-    deploy: { resources: { limits: { cpus: "1" } } }
 
   web:
     <<: *api
@@ -110,8 +109,7 @@ services:
       start_period: 20s
       retries: 3
     stop_grace_period: 30s
-    # at most the VM's CPUs: Docker refuses a limit above them (the shared VM has 1); a bigger VM sets WEB_CPUS
-    deploy: { resources: { limits: { cpus: "${WEB_CPUS:-1}", pids: 512 } } }
+    deploy: { resources: { limits: { pids: 512 } } }
 
   worker:
     <<: *api
@@ -127,7 +125,7 @@ services:
       start_period: 30s
       retries: 3
     stop_grace_period: 30s
-    deploy: { replicas: 1, resources: { limits: { cpus: "1", pids: 256 } } }
+    deploy: { replicas: 1, resources: { limits: { pids: 256 } } }
 
 # The volumes keep their data under the name they were made with. VOLUME_PREFIX in deploy/.env keeps the old
 # project's volumes after a rename (2026: nurserypos -> harahisaab-prod, nurserypos-staging -> harahisaab-staging):
