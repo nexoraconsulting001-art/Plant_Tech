@@ -1,10 +1,10 @@
 // BILL: making bills (docs/TEST-CATALOGUE.md). The demo shop "Green House" sells Money Plant (pcs).
 import { expect, test } from "@playwright/test";
 
-import { addItem, amount, login, startOrderForNewCustomer, tag } from "./helpers";
+import { addItem, amount, home, startOrderForNewCustomer, tag } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
-  await login(page);
+  await home(page);
 });
 
 test("BILL-01 a cash bill for a new customer is saved and shows as paid", async ({ page }) => {

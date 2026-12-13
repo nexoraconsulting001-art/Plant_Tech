@@ -25,6 +25,11 @@ export default defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
+  projects: [
+    // the demo owner logs in once (owner.setup.ts); the tests reuse that session (auth.spec.ts starts logged out)
+    { name: "setup", testMatch: /owner\.setup\.ts/ },
+    { name: "app", testMatch: /\.spec\.ts$/, dependencies: ["setup"], use: { storageState: "results/.auth/owner.json" } },
+  ],
   webServer: {
     command: "node serve.mjs ../frontend/dist 8082",
     url: "http://localhost:8082",

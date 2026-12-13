@@ -1,10 +1,10 @@
 // CREDIT: bills on credit (udhaar) and part payments (docs/TEST-CATALOGUE.md)
 import { expect, test } from "@playwright/test";
 
-import { addItem, amount, login, startOrderForNewCustomer, tag } from "./helpers";
+import { addItem, amount, home, startOrderForNewCustomer, tag } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
-  await login(page);
+  await home(page);
 });
 
 test("CREDIT-01 a bill put fully on credit shows the whole amount on credit", async ({ page }) => {
