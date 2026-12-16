@@ -109,7 +109,7 @@ after a failure). It refuses: different server code, a wrong `ENV` on either sid
 database other than the VM's own, a running demo refresh. Production's settings for its first deploy come from
 QA's with `deploy/prod-env-from-qa.sh`. The whole plan, with the owner's steps: `docs/PROD-RELEASE.md`.
 
-### Renaming nurserypos to harahisaab (one time, owner's go 6 Dec 2026)
+### Renaming nurserypos to harahisaab (one time, owner's go 6 Dec 2026; done: QA 6 Dec, production 14 Dec)
 Folders `~/Plant_Tech-staging` -> `~/harahisaab-staging` and `~/Plant_Tech` -> `~/harahisaab-prod`, projects
 `nurserypos-staging` -> `harahisaab-staging` and `nurserypos` -> `harahisaab-prod`, state `~/.nurserypos/<target>`
 -> `~/.harahisaab/<target>`. The data volumes keep their names (`VOLUME_PREFIX` in `deploy/.env`): nothing is
@@ -131,7 +131,9 @@ cd ~/harahisaab-staging/deploy && docker compose up -d --no-build      # same ve
 curl -s 127.0.0.1:8130/readyz
 docker compose -p nurserypos-staging rm -f                              # the old, stopped containers only
 ```
-Then the cron lines (section 3, One-time setup, step 6) and, once, the deploy key's forced command:
+Then the cron lines (section 3, One-time setup, step 6), then move the old name's job results
+(`/var/lib/cron-status/<old app>__*.prom`) to `/var/lib/cron-status/retired-<date>/` so Grafana stops alerting on
+them, and, once, the deploy key's forced command:
 `install -m 755 ~/harahisaab-staging/deploy/ci-deploy ~/bin/harahisaab-ci-deploy` and in `~/.ssh/authorized_keys`
 `command="/home/ubuntu/bin/harahisaab-ci-deploy"` (copy the file first). Back: `docker compose stop`, move the
 folder and the state back, `.env.before-rename` back to `.env`, `docker compose up -d --no-build` in the old folder.
@@ -146,7 +148,7 @@ the run log and `docker compose logs --tail 100 web`.
 **By hand, the image** (the code was ready but is wrong):
 ```bash
 ~/harahisaab-prod/deploy/deploy.sh prod rollback              # the image that ran before the last deploy
-docker image ls nurserypos-api                           # images kept: :latest, :rollback and the last four commits
+docker image ls harahisaab-prod-api                      # images kept: :latest, :rollback and the last four commits
 ~/harahisaab-prod/deploy/deploy.sh prod rollback <commit sha> # any of those
 ```
 The checkout stays on the new commit, so the next push deploys again: revert the bad commit on `main` (pull

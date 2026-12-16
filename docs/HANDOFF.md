@@ -1,4 +1,6 @@
-# Hara Hisaab: hand-over for the next chat (5 Dec 2026)
+# Hara Hisaab: hand-over for the next chat (5 Dec 2026, production rows updated 16 Dec)
+
+Servers: currently only one, `personal-vm` (Oracle, 140.238.251.141). Production, QA and the owner's other apps all run on it.
 
 Read this first, then `CLAUDE.md` (standing rules, branches, shared VM, checks) and `docs/SESSION-NOTES.md` (history).
 No secrets here: keys live only in the VM's `deploy/.env`, GitHub environments and EAS, and the owner enters them.
@@ -8,9 +10,9 @@ No secrets here: keys live only in the VM's `deploy/.env`, GitHub environments a
 |---|---|
 | `prod-ready` (work branch) | a69f505 + this hand-over commit. Holds everything below. |
 | `staging` (QA server, https://nurserypos-staging.140-238-251-141.sslip.io) | a69f505, deployed 5 Dec ~16:00 IST, green, /readyz ok, new routes answer 401 without login. Migrations 1103 (credit ledger) and 1104 (quotes 30 days) ran. |
-| `main` (production, https://nurserypos.140-238-251-141.sslip.io) | aecbef5 (round 1 + demo refresh). Production server has NOT got round 2. |
+| `main` (production, https://nurserypos.140-238-251-141.sslip.io) | **368888a, released 14 Dec 2026** (round 2 + App overview; Backend deploy approved, healthy 20:47 IST). Runs from `~/harahisaab-prod` after the rename (16 Dec check). |
 | QA app | New QA build **1.2.0 (versionCode 6)** made 5 Dec 22:19 IST from `staging` a69f505, profile `staging` (Actions run 47540684022, EAS build 38321871-29c6-40c6-9c5c-bce2064feade). APK: https://expo.dev/artifacts/eas/xzE_YfvSghzjafJhPxkWQ3uI9f4Er-bSNFbMD4a00TM.apk (Expo keeps artifacts for a limited time). Has all of round 2 incl. WhatsApp Business. |
-| Production app | Hara Hisaab 1.2.0 (5), EAS build 74a3ea6b (Sentry on). Not updated with round 2. |
+| Production app | App build on `main` 368888a finished 14 Dec 22:06 IST (round 2). Before it: 1.2.0 (5), EAS build 74a3ea6b. |
 | CI | All green on a69f505 (tests, app checks, dependency audit, image scan, secret scan). |
 
 ## 2. What round 2 is (production feedback, plan approved 5 Dec)

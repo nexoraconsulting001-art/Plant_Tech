@@ -1,5 +1,9 @@
 # Production release, December 2026 (prepared 13 Dec 2026)
 
+**Status: released 14 Dec 2026** (`main` 368888a, deploy healthy 20:47 IST). Steps 5-7 done; checked on the VM 16 Dec:
+production runs from `~/harahisaab-prod`, cron reports as `harahisaab-prod`, backups reach R2 `/prod` nightly. The
+sections below are kept as the record of how it was done. Servers: currently only `personal-vm`.
+
 What goes live: everything on QA since the 10 Nov release (`main` aecbef5 -> `prod-ready`, 20 commits): round 2,
 the App overview dashboard, the folder rename support, backups to Cloudflare R2, no memory or CPU caps (3000 MB
 budget label), orjson removed. `main` fast-forwards to `prod-ready`: no merge.
@@ -25,6 +29,10 @@ budget label), orjson removed. `main` fast-forwards to `prod-ready`: no merge.
    (`cron-status demo-refresh harahisaab-prod`, log `~/harahisaab-demo-prod.log`).
 7. Re-register the live web address under the new app name: `sudo add-site.sh <address> 8120 --app
    harahisaab-prod --purpose "..."` (clears "Container missing" emails for the old name, VM chat's H2).
+   Then retire the old name's job results: `mkdir -p /var/lib/cron-status/retired-<date>` and move
+   `/var/lib/cron-status/nurserypos__*.prom` into it. They keep their last result (here: the 14 Dec failure) and
+   Grafana alerts on them as "late"/"failed" for ever. Do not mute or delete the alert rules: they are per app and
+   job, so the new name is watched already. (Missed on 14 Dec; fixed 16 Dec, "Fixed" emails 09:43/09:45 IST.)
 8. Next morning: the 02:00 UTC backup is green in Grafana and the file is in R2 `/prod` (VM chat's H1). Tell the VM
    chat H1 and H2 are done.
 9. Production app build: only on the owner's separate go, after steps 1-4 look right.

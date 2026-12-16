@@ -4,8 +4,11 @@ Run this top to bottom once the team's QA test of round 2 + App overview (QA app
 on the owner's go. It turns `docs/RELEASE-DEC-2026.md` into ticks; every command below comes from that file,
 `docs/RUNBOOK.md`, `deploy/` or `.github/workflows/`. Times in IST. Not between 18:00 and 21:30.
 
-Production today: `main` at aecbef5 (round 1), folder `~/Plant_Tech`, project `nurserypos`, port 8120,
+Production when written: `main` at aecbef5 (round 1), folder `~/Plant_Tech`, project `nurserypos`, port 8120,
 https://nurserypos.140-238-251-141.sslip.io. Release: `main` fast-forwards to `prod-ready` (no merge).
+
+**Done 14 Dec 2026:** `main` = 368888a, production runs from `~/harahisaab-prod` (checked 16 Dec). For the next
+release, copy this file and update the folder names. Servers: currently only `personal-vm`.
 
 ## 1. QA sign-off (before anything touches production)
 - [ ] Every tester's issue from the QA round is fixed on `prod-ready`, deployed to QA (`staging`) and re-tested.
@@ -63,6 +66,9 @@ https://nurserypos.140-238-251-141.sslip.io. Release: `main` fast-forwards to `p
 - [ ] Rename `Plant_Tech` -> `harahisaab-prod` (RUNBOOK section 1 "Renaming", production values: project
       `harahisaab-prod`, `VOLUME_PREFIX=nurserypos`, state `prod`). About a minute of downtime. Check `/readyz` after.
 - [ ] Cron lines to the new folder: db-backup and demo-refresh (log `~/harahisaab-demo-prod.log`).
+- [ ] Retire the old name's job results: move `/var/lib/cron-status/nurserypos__*.prom` to
+      `/var/lib/cron-status/retired-<date>/`, then check Grafana shows only `harahisaab-prod` jobs, with success.
+      Never mute or delete alert rules for this (they are per app and job).
 - [ ] `sudo add-site.sh <address> 8120 --app harahisaab-prod --purpose "..."`.
 - [ ] Next morning: the 02:00 UTC backup is green in Grafana and the file is in R2 `/prod`. Tell the VM chat that
       H1 and H2 are done.
