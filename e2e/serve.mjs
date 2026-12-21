@@ -9,6 +9,7 @@ const root = resolve(process.argv[2] ?? "../frontend/dist");
 const port = Number(process.argv[3] ?? 8082);
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
   ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".ttf": "font/ttf",
   ".woff": "font/woff", ".woff2": "font/woff2", ".map": "application/json",
 };

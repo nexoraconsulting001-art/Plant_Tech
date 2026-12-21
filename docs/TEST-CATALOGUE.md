@@ -39,6 +39,8 @@ Screen tests run against the local test server (`backend/tests/devserver.py`: a 
 | CREDIT-02 | A part payment (100 now) keeps the rest on credit | credit.spec.ts |
 | QUOTE-01 | An order left unpaid is kept and shows under open quotes on New order | quotes-admin.spec.ts |
 | ADMIN-01 | An app admin opens App overview from More and sees shops, bills and sales | quotes-admin.spec.ts |
+| WEBAPP-01 | The web app's page carries the Home Screen name, icon, manifest and full-screen (iPhone) tags | webapp.spec.ts |
+| WEBAPP-02 | The web app's manifest opens it full screen, and its icons are served | webapp.spec.ts |
 
 ## 2. Server tests (`backend/tests/`, 464 tests on 13 Dec 2026)
 
@@ -71,3 +73,5 @@ Grouped by file in the report. The main areas:
 | PHONE-06 | The bill PDF downloads and prints |
 | PHONE-07 | The UPI QR shows on a UPI bill and the amount is right |
 | PHONE-08 | The app updates itself after a release (close and open twice) and keeps the login |
+| PHONE-09 | iPhone web app: Safari > Share > Add to Home Screen shows the Hara Hisaab icon; it opens full screen, clear of the notch and home bar |
+| PHONE-10 | iPhone web app: a report export downloads from the Home Screen app, and a bill opens for printing |
