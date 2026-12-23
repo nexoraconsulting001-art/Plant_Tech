@@ -3,7 +3,7 @@ import { Linking, RefreshControl, ScrollView, View } from "react-native";
 import { Redirect, useLocalSearchParams } from "expo-router";
 
 import { useAuth } from "@/src/auth";
-import { BillsChart, count, Line, phoneText, Section, shopName, shortDate, Tile, useShopDetail } from "@/src/components/admin-overview";
+import { count, DailySales, DayChart, Line, phoneText, Section, shopName, shortDate, Tile, useShopDetail } from "@/src/components/admin-overview";
 import { Button, ErrorView, Header, LoadingView, Screen, T } from "@/src/components/ui";
 import { formatCurrency, formatTime } from "@/src/format";
 import { colors, radius, spacing } from "@/src/theme";
@@ -52,8 +52,13 @@ export default function OverviewShop() {
             </View>
           </View>
 
+          <Section title="Sales per day" right={<T v="caption">last 30 days</T>}>
+            <DayChart days={s.days} by="sales" height={90} />
+            <DailySales days={s.days} />
+          </Section>
+
           <Section title="Bills per day" right={<T v="caption">last 30 days</T>}>
-            <BillsChart days={s.days} height={90} />
+            <DayChart days={s.days} height={90} />
           </Section>
 
           <Section title="How far they have set up">

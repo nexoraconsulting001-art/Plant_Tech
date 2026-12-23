@@ -1,10 +1,12 @@
 // App overview (app admins only): the pieces its two screens share. English only, by the owner's choice
 // (6 Dec 2026): admins read it, shops never see it, so these texts are not in hi.json.
+import { useState } from "react";
 import { Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 
 import { apiGet } from "@/src/api";
-import { MAX_FONT_SCALE, T } from "@/src/components/ui";
+import { Button, MAX_FONT_SCALE, T } from "@/src/components/ui";
+import { formatCurrency } from "@/src/format";
 import { colors, fonts, radius, spacing } from "@/src/theme";
 
 export type Day = { date: string; bills: number; sales: number };
@@ -15,9 +17,11 @@ export type ShopRow = {
 };
 export type Overview = {
   today: string;
-  shops: { total: number; new_7d: number; active_7d: number };
+  shops: { total: number; new_7d: number; active_7d: number }; // demo shops are in no total, only in shop_list
+  demo_not_counted?: number; // missing from a server older than 23 Dec 2026, which still counts them
   users: { owners: number; staff: number };
   periods: { today: Period; week: Period; month: Period };
+  bills_all?: number; // all time, real shops only; missing from a server older than 23 Dec 2026
   days: Day[];
   orders: { open_quotes: number; supplier_bills_30d: number };
   ai_scans_month: number;
@@ -62,6 +66,12 @@ export function phoneText(phone: string): string {
   return d.length === 10 ? `${d.slice(0, 5)} ${d.slice(5)}` : phone;
 }
 
+// "Demo shop not counted." under the totals, or null when nothing was left out
+export function demoNote(o: Overview): string | null {
+  const n = o.demo_not_counted ?? 0;
+  return n === 0 ? null : n === 1 ? "The demo shop is not counted." : `${count(n)} demo shops are not counted.`;
+}
+
 export function count(n: number): string {
   return n.toLocaleString("en-IN");
 }
@@ -101,17 +111,22 @@ export function Line({ label, value, last, tone }: { label: string; value: strin
   );
 }
 
-// Bills per day: one bar a day, today's in dark green. The busiest day reaches the top.
-export function BillsChart({ days, height = 120 }: { days: Day[]; height?: number }) {
-  const max = Math.max(1, ...days.map((d) => d.bills));
-  const busiest = days.reduce<Day | null>((b, d) => (d.bills > (b?.bills ?? 0) ? d : b), null);
+export function rupees(n: number): string {
+  return formatCurrency(Math.round(n));
+}
+
+// Bills (or sales in rupees) per day: one bar a day, today's in dark green. The biggest day reaches the top.
+export function DayChart({ days, by = "bills", height = 120 }: { days: Day[]; by?: "bills" | "sales"; height?: number }) {
+  const max = Math.max(1, ...days.map((d) => d[by]));
+  const top = days.reduce<Day | null>((b, d) => (d[by] > (b?.[by] ?? 0) ? d : b), null);
+  const topText = by === "sales" ? rupees(top?.sales ?? 0) : `${count(top?.bills ?? 0)} bills`;
   const mid = days[Math.floor(days.length / 2)];
   return (
     <View style={{ gap: spacing.sm }}>
-      <View accessible accessibilityLabel={`Bills per day, ${days.length} days, busiest ${busiest?.bills ?? 0}`}
+      <View accessible accessibilityLabel={`${by === "sales" ? "Sales" : "Bills"} per day, ${days.length} days, highest ${topText}`}
         style={{ flexDirection: "row", alignItems: "flex-end", gap: 3, height, borderBottomWidth: 1, borderColor: colors.lineStrong, paddingBottom: 2 }}>
         {days.map((d, i) => (
-          <View key={d.date} style={{ flex: 1, height: d.bills ? Math.max(3, Math.round((d.bills / max) * (height - 8))) : 0,
+          <View key={d.date} style={{ flex: 1, height: d[by] ? Math.max(3, Math.round((d[by] / max) * (height - 8))) : 0,
             borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: i === days.length - 1 ? colors.green : "#9FC7AE" }} />
         ))}
       </View>
@@ -120,8 +135,35 @@ export function BillsChart({ days, height = 120 }: { days: Day[]; height?: numbe
         <T v="caption">{shortDate(mid?.date)}</T>
         <T v="caption">Today</T>
       </View>
-      {busiest ? <T v="small">Busiest day: <T v="small" color={colors.ink} style={{ fontFamily: fonts.bold }}>{count(busiest.bills)} bills</T>, {shortDate(busiest.date)}</T>
+      {top ? <T v="small">{by === "sales" ? "Highest day" : "Busiest day"}: <T v="small" color={colors.ink} style={{ fontFamily: fonts.bold }}>{topText}</T>, {shortDate(top.date)}</T>
         : <T v="small">No bills in these days.</T>}
+    </View>
+  );
+}
+
+const WEEK = 7;
+
+// Each day's order value and bills, newest first: this week, or all the days when opened.
+export function DailySales({ days }: { days: Day[] }) {
+  const [all, setAll] = useState(false);
+  const newest = [...days].reverse();
+  const shown = all ? newest : newest.slice(0, WEEK);
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <View>
+        {shown.map((d, i) => (
+          <View key={d.date} testID={`ov-day-${d.date}`} style={{ flexDirection: "row", alignItems: "baseline", gap: spacing.md,
+            paddingVertical: spacing.md, borderBottomWidth: i === shown.length - 1 ? 0 : 1, borderColor: colors.line }}>
+            <T v="body" style={{ flex: 1 }}>{i === 0 ? "Today" : i === 1 ? "Yesterday" : shortDate(d.date)}</T>
+            <T v="small">{d.bills === 1 ? "1 bill" : `${count(d.bills)} bills`}</T>
+            <T v="bold" color={d.sales ? colors.ink : colors.muted} style={{ minWidth: 88, textAlign: "right" }}>{rupees(d.sales)}</T>
+          </View>
+        ))}
+      </View>
+      {days.length > WEEK && (
+        <Button title={all ? "Show 7 days" : `Show all ${days.length} days`} variant="secondary" size="md" testID="ov-days-all"
+          onPress={() => setAll(!all)} />
+      )}
     </View>
   );
 }

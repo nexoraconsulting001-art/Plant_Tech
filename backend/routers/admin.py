@@ -5,6 +5,8 @@ AI scans, and the shops that need a look (no bill for ATTENTION_DAYS, or none ye
 shop, with its owner's name and phone (the owner asked for them, 6 Dec 2026, to call a quiet shop).
 Counts and totals only: no customer names or phone numbers leave here. Days are India days (`date_key`), "week" is
 the last 7 days with today and "month" the last 30. A bill counts unless it was cancelled (sales.LIVE).
+Demo shops (`demo: true`, demo_data.py) are in shop_list with their own numbers, but in no total, count or chart: their
+bills are made up and refreshed daily (owner, 23 Dec 2026).
 """
 from datetime import datetime, timedelta, timezone
 
@@ -89,6 +91,9 @@ async def overview(admin: dict = Depends(auth.require("admin"))):
     shops = await db.businesses.find({}, {"_id": 0, "id": 1, "name": 1, "created_at": 1, "demo": 1, "deletion": 1}) \
         .sort("created_at", -1).to_list(SHOPS_MAX)
 
+    demo = {s["id"] for s in shops if s.get("demo")}
+    not_demo = {"business_id": {"$nin": sorted(demo)}}
+
     by_shop: dict[str, list[dict]] = {}
     for r in rows:
         by_shop.setdefault(r["business_id"], []).append(r)
@@ -106,7 +111,7 @@ async def overview(admin: dict = Depends(auth.require("admin"))):
             "sales_30d": _sum(own, month)["sales"],
         }
         listed.append(item)
-        if item["closing"]:
+        if item["closing"] or item["demo"]:
             continue
         if last is None:
             attention.append({**item, "reason": "no_bill_yet"})
@@ -114,28 +119,33 @@ async def overview(admin: dict = Depends(auth.require("admin"))):
             attention.append({**item, "reason": "quiet"})
     attention.sort(key=lambda s: (s["days_quiet"] is None, -(s["days_quiet"] or 0)))  # longest quiet first
 
+    rows = [r for r in rows if r["business_id"] not in demo]  # from here on, the real shops' bills only
     this_week, last_week = _sum(rows, week), _sum(rows, _day(13), _day(7))
     roles = {r["_id"]: r["n"] async for r in await rollups.aggregate(db.users, [
-        {"$match": {"active": {"$ne": False}}}, {"$group": {"_id": "$role", "n": {"$sum": 1}}}])}
+        {"$match": {**not_demo, "active": {"$ne": False}}}, {"$group": {"_id": "$role", "n": {"$sum": 1}}}])}
     since_month_iso = (datetime.now(timezone.utc) - timedelta(days=DAYS)).isoformat()
+    real = [s for s in listed if not s["demo"]]
     return {
         "today": today,
-        "shops": {"total": len(shops), "new_7d": sum(1 for s in listed if s["joined"] >= week),
-                  "active_7d": sum(1 for s in listed if s["bills_7d"])},
+        "shops": {"total": len(real), "new_7d": sum(1 for s in real if s["joined"] >= week),
+                  "active_7d": sum(1 for s in real if s["bills_7d"])},
+        "demo_not_counted": len(demo),
         "users": {"owners": roles.get("owner", 0), "staff": sum(n for r, n in roles.items() if r != "owner")},
         "periods": {
             "today": {**_sum(rows, today), "before": _sum(rows, _day(1), _day(1))["bills"]},
             "week": {**this_week, "before": last_week["bills"]},
             "month": _sum(rows, month),
         },
+        "bills_all": await db.invoices.count_documents({**not_demo, "status": {"$ne": "Cancelled"}}),
         "days": _series(rows, month),
         "orders": {
             "open_quotes": await db.carts.count_documents({
-                "items.0": {"$exists": True},
+                **not_demo, "items.0": {"$exists": True},
                 "saved_at": {"$gte": datetime.now(timezone.utc) - timedelta(days=QUOTE_DAYS)}}),
-            "supplier_bills_30d": await db.purchases.count_documents({"created_at": {"$gte": since_month_iso}}),
+            "supplier_bills_30d": await db.purchases.count_documents(
+                {**not_demo, "created_at": {"$gte": since_month_iso}}),
         },
-        "ai_scans_month": await db.ai_calls.count_documents({"at": {"$gte": _month_start()}}),
+        "ai_scans_month": await db.ai_calls.count_documents({**not_demo, "at": {"$gte": _month_start()}}),
         "attention": attention,
         "shop_list": listed,
     }

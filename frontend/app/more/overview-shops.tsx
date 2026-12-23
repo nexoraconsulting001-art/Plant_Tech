@@ -1,10 +1,10 @@
-// App admin: every shop with its bills and sales, sorted by bills, by how long it has been quiet, or newest first.
+// App admin: every shop with its bills and sales, sorted by bills (demo shops last), by how long it has been quiet, or newest first.
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, ScrollView, View } from "react-native";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 
 import { useAuth } from "@/src/auth";
-import { count, lastBillText, shopName, shortDate, useOverview, type ShopRow } from "@/src/components/admin-overview";
+import { count, demoNote, lastBillText, shopName, shortDate, useOverview, type ShopRow } from "@/src/components/admin-overview";
 import { Chip, EmptyState, ErrorView, Header, LoadingView, Screen, SearchBox, T } from "@/src/components/ui";
 import { formatCurrency } from "@/src/format";
 import { colors, fonts, radius, spacing } from "@/src/theme";
@@ -13,7 +13,7 @@ type Sort = "bills" | "look" | "newest";
 
 const quiet = (s: ShopRow) => (s.days_quiet === null ? 100_000 : s.days_quiet);
 const SORTS: Record<Sort, (a: ShopRow, b: ShopRow) => number> = {
-  bills: (a, b) => b.bills_30d - a.bills_30d || b.bills_7d - a.bills_7d,
+  bills: (a, b) => Number(a.demo) - Number(b.demo) || b.bills_30d - a.bills_30d || b.bills_7d - a.bills_7d,
   look: (a, b) => quiet(b) - quiet(a),
   newest: (a, b) => b.joined.localeCompare(a.joined),
 };
@@ -81,7 +81,7 @@ export default function OverviewShops() {
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing["2xl"] }}
           ListHeaderComponent={
             <View style={{ gap: spacing.md }}>
-              <T v="small">{count(o.shops.total)} shops, {count(o.shops.active_7d)} made a bill this week</T>
+              <T v="small">{count(o.shops.total)} shops, {count(o.shops.active_7d)} made a bill this week{demoNote(o) ? `. ${demoNote(o)}` : ""}</T>
               <SearchBox value={search} onChangeText={setSearch} placeholder="Search shop name" testID="ov-search" />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
                 <Chip label="Most bills" active={sort === "bills"} onPress={() => setSort("bills")} testID="ov-sort-bills" />

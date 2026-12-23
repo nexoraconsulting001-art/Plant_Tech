@@ -4,7 +4,7 @@ import { RefreshControl, ScrollView, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 
 import { useAuth } from "@/src/auth";
-import { BillsChart, count, lastBillText, Line, Section, shopName, shortDate, Tile, useOverview, type Period } from "@/src/components/admin-overview";
+import { count, DayChart, demoNote, lastBillText, Line, Section, shopName, shortDate, Tile, useOverview, type Period } from "@/src/components/admin-overview";
 import { Badge, Button, ErrorView, Header, LoadingView, Row, Screen, Segmented, T } from "@/src/components/ui";
 import { formatCurrency, formatTime } from "@/src/format";
 import { colors, spacing } from "@/src/theme";
@@ -30,7 +30,7 @@ export default function AppOverview() {
   if (!user?.is_admin) return <Redirect href="/(tabs)/more" />;
   const o = q.data;
   const p = o?.periods[range];
-  const busiest = (o?.shop_list ?? []).filter((s) => s.bills_7d > 0).sort((a, b) => b.bills_7d - a.bills_7d).slice(0, 3);
+  const busiest = (o?.shop_list ?? []).filter((s) => s.bills_7d > 0 && !s.demo).sort((a, b) => b.bills_7d - a.bills_7d).slice(0, 3);
 
   return (
     <Screen>
@@ -38,7 +38,7 @@ export default function AppOverview() {
       {q.isLoading ? <LoadingView /> : q.isError || !o || !p ? <ErrorView message={(q.error as Error)?.message ?? ""} onRetry={q.refetch} /> : (
         <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing["2xl"] }}
           refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={q.refetch} colors={[colors.green]} />}>
-          <T v="small">Updated {formatTime(new Date(q.dataUpdatedAt).toISOString())}. Pull down to refresh.</T>
+          <T v="small">Updated {formatTime(new Date(q.dataUpdatedAt).toISOString())}. Pull down to refresh.{demoNote(o) ? ` ${demoNote(o)}` : ""}</T>
 
           <Segmented<Range> value={range} onChange={setRange}
             options={[{ value: "today", label: "Today" }, { value: "week", label: "This week" }, { value: "month", label: "30 days" }]} />
@@ -53,10 +53,15 @@ export default function AppOverview() {
               <Tile label="Sales, all shops" value={formatCurrency(Math.round(p.sales))}
                 note={range === "today" ? "today" : range === "week" ? "this week" : "last 30 days"} dark testID="ov-sales" />
             </View>
+            {o.bills_all !== undefined && (
+              <View style={{ flexDirection: "row" }}>
+                <Tile label="Bills, all time" value={count(o.bills_all)} note="every bill made so far, cancelled ones left out" testID="ov-bills-all" />
+              </View>
+            )}
           </View>
 
           <Section title="Bills per day" right={<T v="caption">last 30 days</T>}>
-            <BillsChart days={o.days} />
+            <DayChart days={o.days} />
           </Section>
 
           <Section title="Orders">
@@ -89,7 +94,7 @@ export default function AppOverview() {
               <Row key={s.id} title={`${i + 1}. ${shopName(s)}`} right={<T v="bold">{count(s.bills_7d)} bills</T>}
                 onPress={() => router.push({ pathname: "/more/overview-shop", params: { id: s.id } })} />
             ))}
-            <Button title={`See all ${count(o.shops.total)} shops`} variant="secondary" size="md" testID="ov-all-shops"
+            <Button title={`See all ${count(o.shop_list.length)} shops`} variant="secondary" size="md" testID="ov-all-shops"
               onPress={() => router.push({ pathname: "/more/overview-shops", params: { sort: "bills" } })} />
           </Section>
 

@@ -23,3 +23,31 @@ test("ADMIN-01 an app admin opens App overview from More and sees the totals", a
   await expect(page.getByTestId("ov-bills")).toBeVisible();
   await expect(page.getByTestId("ov-sales")).toBeVisible();
 });
+
+test("ADMIN-02 the demo shop is in no total, only in the shop list", async ({ page }) => {
+  await page.goto("/more");
+  await page.getByTestId("more-overview").click();
+  await expect(page.getByText("The demo shop is not counted.")).toBeVisible();
+  // the demo shop's month of made-up bills would be hundreds; other tests bill in the demo shop only
+  await page.getByTestId("seg-month").click();
+  await expect(page.getByTestId("ov-sales")).toContainText("₹0");
+  await expect(page.getByTestId("ov-bills-all")).toContainText(/all time0every/);
+  await page.getByTestId("ov-all-shops").click();
+  await page.getByTestId("ov-search").fill("Green House");
+  await expect(page.getByText(/, demo shop$/)).toBeVisible();
+});
+
+test("ADMIN-03 a shop's page shows its order value for each day", async ({ page }) => {
+  await page.goto("/more");
+  await page.getByTestId("more-overview").click();
+  await page.getByTestId("ov-all-shops").click();
+  await page.getByTestId("ov-search").fill("Green House");
+  await page.locator('[data-testid^="ov-shop-"]').first().click();
+  await expect(page.getByText("Sales per day")).toBeVisible();
+  const days = page.locator('[data-testid^="ov-day-"]');
+  await expect(days).toHaveCount(7);
+  await expect(days.first()).toContainText("Today");
+  await expect(days.nth(1)).toContainText(/[1-9]\d* bills?₹[1-9]/);
+  await page.getByTestId("ov-days-all").click();
+  await expect(days).toHaveCount(30);
+});

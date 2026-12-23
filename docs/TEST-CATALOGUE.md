@@ -39,6 +39,8 @@ Screen tests run against the local test server (`backend/tests/devserver.py`: a 
 | CREDIT-02 | A part payment (100 now) keeps the rest on credit | credit.spec.ts |
 | QUOTE-01 | An order left unpaid is kept and shows under open quotes on New order | quotes-admin.spec.ts |
 | ADMIN-01 | An app admin opens App overview from More and sees shops, bills and sales | quotes-admin.spec.ts |
+| ADMIN-02 | App overview leaves the demo shop out of its totals and says so; the shop list still shows it, marked | quotes-admin.spec.ts |
+| ADMIN-03 | A shop's page shows its order value in rupees for each day: 7 days, then all 30 | quotes-admin.spec.ts |
 | WEBAPP-01 | The web app's page carries the Home Screen name, icon, manifest and full-screen (iPhone) tags | webapp.spec.ts |
 | WEBAPP-02 | The web app's manifest opens it full screen, and its icons are served | webapp.spec.ts |
 

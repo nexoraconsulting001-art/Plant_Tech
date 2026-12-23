@@ -1,5 +1,5 @@
 """App overview for app admins: who may see it, the numbers, quiet shops, and no customer details."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from conftest import Shop, run
 
@@ -58,6 +58,47 @@ def test_overview_counts_bills_sales_and_shops(client):
     assert "Asha Customer" not in r.text and "9811100001" not in r.text
 
 
+def test_demo_shops_are_listed_but_not_counted(client):
+    real = Shop(client, phone="9811122334", name="Asha")
+    demo = Shop(client, phone="9811155667", name="Bala")
+    Shop(client, phone="9811155668", name="Chetan")  # a demo shop without bills needs no look either
+    admin = Shop(client, phone="9000000001", name="Admin", admin=True)
+    demo.worker()
+    real_id, demo_id, empty_id = (run(db().businesses.find_one({"name": f"{n}'s Nursery"}))["id"]
+                                  for n in ("Asha", "Bala", "Chetan"))
+    bill(real, real.product("Tulsi", 60, 9), 60)
+    bill(demo, demo.product("Money Plant", 150, 20), 150)
+    cancelled = bill(demo, demo.product("Rose", 80, 5), 80, phone="9811100002")
+    run(db().invoices.update_one({"id": cancelled["id"]}, {"$set": {"status": "Cancelled"}}))
+    now = datetime.now(timezone.utc)
+    for bid in (real_id, demo_id):
+        run(db().carts.insert_one({"id": f"c-{bid}", "business_id": bid, "customer_id": f"x-{bid}",
+                                   "items": [{"name": "Tulsi"}], "saved_at": now}))
+        run(db().purchases.insert_one({"id": f"p-{bid}", "business_id": bid, "created_at": now.isoformat()}))
+        run(db().ai_calls.insert_one({"id": f"a-{bid}", "business_id": bid, "at": now}))
+    run(db().businesses.update_many({"id": {"$in": [demo_id, empty_id]}}, {"$set": {"demo": True}}))
+
+    r = admin.get("/api/admin/overview")
+    assert r.status_code == 200, r.text
+    o = r.json()
+    assert o["demo_not_counted"] == 2
+    assert o["shops"] == {"total": 2, "new_7d": 2, "active_7d": 1}
+    assert o["users"] == {"owners": 2, "staff": 0}
+    for period in ("today", "week", "month"):
+        p = o["periods"][period]
+        assert (p["bills"], p["sales"], p["cancelled"]) == (1, 60, 0), period
+    assert o["days"][-1] == {"date": date_key(), "bills": 1, "sales": 60}
+    assert o["bills_all"] == 1
+    assert o["orders"] == {"open_quotes": 1, "supplier_bills_30d": 1} and o["ai_scans_month"] == 1
+    assert [s["name"] for s in o["attention"]] == ["Admin's Nursery"]
+
+    # Still in the list, marked, with its own numbers; its own page works too.
+    row = next(s for s in o["shop_list"] if s["id"] == demo_id)
+    assert row["demo"] is True and (row["bills_30d"], row["sales_30d"]) == (1, 150)
+    page = admin.get(f"/api/admin/shops/{demo_id}").json()
+    assert page["demo"] is True and page["days"][-1] == {"date": date_key(), "bills": 1, "sales": 150}
+
+
 def test_a_shop_quiet_for_a_week_needs_a_look(client):
     a = Shop(client)
     admin = Shop(client, phone="9000000001", name="Admin", admin=True)
@@ -69,6 +110,9 @@ def test_a_shop_quiet_for_a_week_needs_a_look(client):
     quiet = next(s for s in o["attention"] if s["reason"] == "quiet")
     assert quiet["name"] == "Suresh's Nursery" and quiet["days_quiet"] == 10
     assert o["shops"]["active_7d"] == 0
+    run(db().invoices.update_one({"id": old["id"]}, {"$set": {"date_key": date_key(now_ist() - timedelta(days=90))}}))
+    o = admin.get("/api/admin/overview").json()
+    assert (o["periods"]["month"]["bills"], o["bills_all"]) == (0, 1)  # all time goes past the 30 days
     assert o["attention"][0]["reason"] == "quiet"  # quiet shops first, then the ones with no bill yet
 
 
