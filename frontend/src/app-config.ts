@@ -34,6 +34,11 @@ export function useAppConfig() {
   });
 }
 
+// OTPs by email (sign up, forgotten password): only when the server can send them.
+export function useEmailOtp(): boolean {
+  return useAppConfig().data?.features?.email_otp === true;
+}
+
 // "1.10.0" > "1.2.0"; missing parts count as 0 and anything after a number in a part ("0-beta") is ignored.
 export function compareVersions(a: string, b: string): number {
   const pa = a.split(".").map((p) => parseInt(p, 10) || 0);

@@ -28,7 +28,7 @@ os.environ.update(
     PUBLIC_BASE_URL="https://pos.test", AI_ENRICH_NAMES="0", LOG_FORMAT="console",
     AI_PHOTO_CACHE_HOURS="0",  # tests send the same photo with different fake answers; test_ai turns it on
 )
-for name in ("GOOGLE_CLIENT_IDS", "REDIS_URL", "SENTRY_DSN"):
+for name in ("RESEND_API_KEY", "EMAIL_FROM", "GOOGLE_CLIENT_IDS", "REDIS_URL", "SENTRY_DSN"):
     os.environ.pop(name, None)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

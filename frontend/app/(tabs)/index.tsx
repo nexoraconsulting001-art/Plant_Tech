@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { apiGet } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { useCart } from "@/src/cart-context";
+import { EmailPrompt } from "@/src/components/email-prompt";
 import { OrderRow, OrderSummary } from "@/src/components/order-row";
 import { Badge, Card, EmptyState, ErrorView, Icon, Screen, SectionTitle, T, Thumb } from "@/src/components/ui";
 import { BrandIcon } from "@/src/components/brand";
@@ -44,6 +45,7 @@ export default function Home() {
 
   return (
     <Screen edgeBottom={false}>
+      <EmailPrompt />
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing["2xl"] }}
         refreshControl={<RefreshControl refreshing={today.isRefetching} onRefresh={today.refetch} tintColor={colors.green} />}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, paddingTop: spacing.xs }}>

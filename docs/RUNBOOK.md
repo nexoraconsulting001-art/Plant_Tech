@@ -84,6 +84,24 @@ docker compose run --rm --no-deps migrate python -m manage_users admin grant <ph
 docker compose run --rm --no-deps migrate python -m manage_users admin list
 ```
 
+### OTP emails (owners: confirming an email, forgotten password)
+Off until `RESEND_API_KEY` and `EMAIL_FROM` are both set in `deploy/.env`; the app then shows the email steps by itself.
+1. In Resend (https://resend.com/domains) add the domain, enter the DNS records it shows at the domain's registrar, and
+   wait until the domain says Verified.
+2. Create an API key with "Sending access" only, one per server. Enter it and
+   `EMAIL_FROM=Hara Hisaab <no-reply@harahisab.in>` in that server's `deploy/.env`, then deploy (QA first).
+3. Test with a real address: PHONE-11 and PHONE-12 in `docs/TEST-CATALOGUE.md`.
+
+No email arrives: look at the address in Resend > Emails, then `docker compose logs web | grep "OTP email"`. The free
+plan stops at 100 emails a day.
+
+An owner who has no saved email, or lost it: check by phone that it is really the owner, then set a new password for
+them (typed, never shown), and tell them to change it after logging in:
+```bash
+cd ~/harahisaab-prod/deploy
+docker compose run --rm --no-deps migrate python -m manage_users owner-reset <phone>
+```
+
 ### One-time GitHub setup (owner)
 - Settings > Environments > `production`: Required reviewers = the owner; Deployment branches = `main` only.
   Without this the production job runs with no approval.

@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 
 export const DEMO_PHONE = "9000000009"; // backend/tests/devserver.py: the demo owner of "Green House", an app admin
 export const DEMO_PASSWORD = process.env.DEV_DEMO_PASSWORD || "local-demo";
+export const OTP = "123456"; // backend/tests/devserver.py: no email is sent, every OTP is this one
 export const OWNER_STATE = "results/.auth/owner.json"; // the demo owner's saved session (owner.setup.ts)
 
 /** With the saved session: open the home screen. */
@@ -11,15 +12,20 @@ export async function home(page: Page) {
   await expect(page.getByTestId("home-new-order")).toBeVisible();
 }
 
-/** Sign up a brand-new owner through the app and finish the shop setup; ends on the home screen. */
+/** Sign up a brand-new owner through the app (with the OTP sent to their email) and finish the shop setup; ends on the
+ *  home screen. */
 export async function signUpNewOwner(page: Page) {
   const t = tag();
+  const owner = { phone: testPhone(), password: `test-pass-${t}`, email: `owner${t}@example.com` };
   await page.goto("/welcome");
   await page.getByTestId("welcome-signup").click();
   await page.getByTestId("signup-name").fill(`Test Owner ${t}`);
-  await page.getByTestId("signup-phone").fill(testPhone());
-  await page.getByTestId("signup-password").fill(`test-pass-${t}`);
+  await page.getByTestId("signup-phone").fill(owner.phone);
+  await page.getByTestId("signup-email").fill(owner.email);
+  await page.getByTestId("signup-password").fill(owner.password);
   await page.getByTestId("signup-submit").click();
+  await page.getByTestId("email-otp").fill(OTP);
+  await page.getByTestId("email-confirm").click();
   await page.getByTestId("setup-shop-name").fill(`Test Nursery ${t}`);
   await page.getByTestId("setup-next-1").click();
   await page.getByTestId("setup-address").fill("Sector 21, Gurugram");
@@ -29,6 +35,7 @@ export async function signUpNewOwner(page: Page) {
   await expect(page.getByTestId("setup-start")).toBeEnabled();
   await page.getByTestId("setup-start").click();
   await expect(page.getByTestId("home-new-order")).toBeVisible();
+  return owner;
 }
 
 /** A short tag that keeps names unique between tests and runs on one test server. */

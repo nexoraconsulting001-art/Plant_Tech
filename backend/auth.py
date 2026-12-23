@@ -44,6 +44,7 @@ from pymongo.errors import DuplicateKeyError
 import observability
 from db import get_db
 from errors import AppError
+from settings import get_settings
 
 PERMS = ("sell", "stock", "customers", "reports")
 WORKER_DEFAULT_PERMS = {"sell": True, "stock": True, "customers": True, "reports": False}
@@ -387,6 +388,12 @@ def masked_phone(phone: str | None) -> str | None:
     return f"******{phone[-4:]}" if phone else None
 
 
+def _ask_for_email(user: dict, business: dict | None) -> bool:
+    """The app asks this owner to add an email address, for a forgotten password. Never the demo shop."""
+    return bool(get_settings().email_enabled and user["role"] == "owner" and user.get("password_hash")
+                and not user.get("email") and business and not business.get("demo"))
+
+
 def public_user(user: dict, business: dict | None) -> dict:
     perms = {p: can(user, p) for p in PERMS}
     return {
@@ -394,6 +401,7 @@ def public_user(user: dict, business: dict | None) -> dict:
         "name": user.get("name", ""),
         "phone": user.get("phone"),
         "email": user.get("email"),
+        "email_prompt": _ask_for_email(user, business),
         "role": user["role"],
         "permissions": perms,
         "is_admin": is_admin(user),

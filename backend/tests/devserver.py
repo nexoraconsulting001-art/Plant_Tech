@@ -9,6 +9,7 @@ Run (from anywhere, with the packages of requirements.txt and requirements-dev.t
 - Or a real local MongoDB replica set, closest to staging (transactions, the same driver paths): set DEV_MONGO_URL,
   e.g. mongodb://127.0.0.1:27017/?replicaSet=rs0 (CLAUDE.md shows how to start one in Docker). Each start uses a new
   database named hh_dev_<time>, so an earlier run's data is never touched.
+- OTP emails are never sent: every OTP is DEV_OTP (123456 unless set), so the screen tests can type it.
 - The fake Claude answers from fake_ai.json in the dev folder printed at start (re-read on every call),
   keyed "plant" / "invoice" / "names"; edit it to try other answers (a laptop, a bill, two suppliers).
 """
@@ -28,6 +29,7 @@ os.environ.update(
     ENV="dev", AUTO_MIGRATE="1", MONGO_URL=REAL_MONGO or "mongodb://localhost:27017", MONGO_DB=DB, DB_NAME=DB,
     STORAGE_BACKEND="local",
     LOCAL_STORAGE_DIR=str(DEV / "uploads"), JWT_SECRET="dev-secret-0123456789-abcdefghijklmnopqrstuv",
+    RESEND_API_KEY="dev", EMAIL_FROM="dev",
     ADMIN_PHONES="9000000009", AI_DAILY_LIMIT="300", PUBLIC_BASE_URL="http://localhost:8001",
 )
 for name in ("GOOGLE_CLIENT_IDS", "REDIS_URL", "SENTRY_DSN"):
@@ -43,6 +45,7 @@ from mongomock_motor import AsyncMongoMockClient  # noqa: E402
 import ai_client  # noqa: E402
 import db as db_module  # noqa: E402
 import demo_data  # noqa: E402
+import email_otp  # noqa: E402
 import server  # noqa: E402
 from common import normalize_in_phone  # noqa: E402
 from routers import auth as auth_router  # noqa: E402
@@ -87,6 +90,12 @@ def handler(req):
         "stop_sequence": None, "usage": {"input_tokens": 1500, "output_tokens": 80}})
 
 
+async def no_mail(to, purpose, code):
+    """Instead of Resend: nothing leaves the computer."""
+
+
+email_otp.deliver = no_mail
+email_otp.new_code = lambda: os.environ.get("DEV_OTP", "123456")
 ai_client._client = anthropic.AsyncAnthropic(api_key="dev", max_retries=0,
                                              http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)))
 if not REAL_MONGO:
