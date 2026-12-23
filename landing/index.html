@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="hi" data-lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>हरा हिसाब: नर्सरी का बिल, स्टॉक और उधार</title>
+<meta name="description" content="हरा हिसाब नर्सरी की दुकान का ऐप है। पौधे की फ़ोटो से बिल, सप्लायर बिल से स्टॉक, और उधार का पूरा हिसाब।">
+<meta name="theme-color" content="#134A2E">
+<link rel="icon" type="image/png" href="assets/images/favicon.png">
+<link rel="preload" href="assets/fonts/baloo-2-devanagari-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add("js")</script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body id="top">
+
+<!-- 1. Header -->
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/images/mark-on-light.svg" alt="" width="40" height="40"><span><span class="hi">हरा हिसाब</span><span class="en" lang="en">Hara Hisaab</span></span></a>
+    <nav class="links" aria-label="Menu"><a href="#features"><span class="hi">खूबियाँ</span><span class="en" lang="en">Features</span></a><a href="#how"><span class="hi">कैसे चलता है</span><span class="en" lang="en">How it works</span></a><a href="#faq"><span class="hi">सवाल</span><span class="en" lang="en">Questions</span></a></nav>
+    <button type="button" class="lang" data-lang-switch><span class="hi" lang="en"><span class="wide">English</span><span class="narrow">EN</span></span><span class="en" lang="hi"><span class="wide">हिन्दी</span><span class="narrow">हिं</span></span></button>
+    <a class="btn small js-wa" href="#top"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 18.2c-1.6 0-3-.4-4.300-1.200l-.3-.2-3 .8.8-2.900-.2-.3A8.200 8.200 0 1 1 12 20.200m4.500-6.100c-.2-.1-1.500-.7-1.700-.8s-.4-.1-.5.1-.6.8-.8 1-.3.2-.5.1a6.700 6.700 0 0 1-3.300-2.900c-.3-.4.3-.4.7-1.300.1-.2 0-.3 0-.4l-.8-1.900c-.2-.5-.4-.4-.5-.4h-.5a1 1 0 0 0-.7.3 2.900 2.900 0 0 0-.9 2.200 5 5 0 0 0 1.100 2.700 11.500 11.500 0 0 0 4.400 3.900c1.600.7 2.300.8 3.100.6a2.600 2.600 0 0 0 1.700-1.200 2.100 2.100 0 0 0 .2-1.200c-.1-.1-.3-.2-.5-.3"/></svg><span><span class="hi">WhatsApp करें</span><span class="en" lang="en">WhatsApp us</span></span></a>
+    <details class="menu"><summary aria-label="Menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></svg></summary><nav aria-label="Menu"><a href="#features"><span class="hi">खूबियाँ</span><span class="en" lang="en">Features</span></a><a href="#how"><span class="hi">कैसे चलता है</span><span class="en" lang="en">How it works</span></a><a href="#faq"><span class="hi">सवाल</span><span class="en" lang="en">Questions</span></a></nav></details>
+  </div>
+</header>
+
+<main>
+
+<!-- 2. Hero -->
+<section class="hero">
+  <img class="scene" src="assets/images/hero-nursery.webp" alt="" width="600" height="400" fetchpriority="high">
+  <div class="wrap">
+    <div class="hero-text">
+      <p class="pill"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3" /><path d="M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4" /><path d="M5 21h14" /></svg><span class="hi">नर्सरी की दुकान के लिए</span><span class="en" lang="en">Made for plant nurseries</span></p>
+      <h1><span class="hi">पौधे की फ़ोटो खींचें, बिल बनाएँ</span><span class="en" lang="en">Take a plant photo, make the bill</span></h1>
+      <p class="lead"><span class="hi">नर्सरी का बिल, स्टॉक और उधार, सब आपके फ़ोन में।</span><span class="en" lang="en">Your nursery's bills, stock and udhaar, all on your phone.</span></p>
+      <div class="cta"><a class="btn js-wa" href="#top"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 18.2c-1.6 0-3-.4-4.300-1.200l-.3-.2-3 .8.8-2.900-.2-.3A8.200 8.200 0 1 1 12 20.200m4.500-6.100c-.2-.1-1.500-.7-1.700-.8s-.4-.1-.5.1-.6.8-.8 1-.3.2-.5.1a6.700 6.700 0 0 1-3.300-2.900c-.3-.4.3-.4.7-1.300.1-.2 0-.3 0-.4l-.8-1.900c-.2-.5-.4-.4-.5-.4h-.5a1 1 0 0 0-.7.3 2.900 2.900 0 0 0-.9 2.200 5 5 0 0 0 1.100 2.700 11.500 11.500 0 0 0 4.400 3.900c1.600.7 2.300.8 3.100.6a2.600 2.600 0 0 0 1.700-1.200 2.100 2.100 0 0 0 .2-1.200c-.1-.1-.3-.2-.5-.3"/></svg><span><span class="hi">WhatsApp करें</span><span class="en" lang="en">WhatsApp us</span></span></a><a class="btn ghost" href="#video"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg><span><span class="hi">वीडियो देखें</span><span class="en" lang="en">Watch the video</span></span></a></div>
+      <ul class="trustline"><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">Android फ़ोन पर</span><span class="en" lang="en">On Android phones</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">हिंदी और अंग्रेज़ी</span><span class="en" lang="en">Hindi and English</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">कंप्यूटर नहीं चाहिए</span><span class="en" lang="en">No computer needed</span></li></ul>
+    </div>
+    <div class="hero-stage">
+      <div class="phone back"><img class="hi" src="assets/screens/stock-hi.webp" alt="" width="520" height="920" loading="lazy"><img class="en" src="assets/screens/stock-en.webp" alt="" width="520" height="920" loading="lazy"></div>
+      <div class="phone front"><img class="hi" src="assets/screens/bill-hi.webp" alt="₹349 मिल गए: Snake Plant का बिल, WhatsApp पर भेजने का बटन" width="640" height="1411" loading="lazy"><img class="en" src="assets/screens/bill-en.webp" alt="Bill for a Snake Plant: ₹349 paid, with a button to send the bill on WhatsApp" width="640" height="1411" loading="lazy"></div>
+      <p class="chip c1"><b class="ic wa"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></svg></b><span class="hi">WhatsApp पर बिल</span><span class="en" lang="en">Bill on WhatsApp</span></p>
+      <p class="chip c2"><b class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V12" /><path d="m16 17 2 2 4-4" /><path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753" /><path d="M3.29 7 12 12l8.71-5" /><path d="m7.5 4.27 8.997 5.148" /></svg></b><span class="hi">स्टॉक अपने आप कम</span><span class="en" lang="en">Stock updated</span></p>
+      <p class="chip c3"><b class="ic warm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" /><path d="M2 6h4" /><path d="M2 10h4" /><path d="M2 14h4" /><path d="M2 18h4" /><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" /></svg></b><span class="hi">उधार का हिसाब</span><span class="en" lang="en">Udhaar list</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Key benefits -->
+<section class="benefits" aria-label="Benefits">
+  <ul class="wrap">
+    <li><b class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /><circle cx="12" cy="13" r="3" /></svg></b><div><h2><span class="hi">फ़ोटो से पौधा</span><span class="en" lang="en">Plant by photo</span></h2><p><span class="hi">नाम और दाम तुरंत सामने</span><span class="en" lang="en">Name and price come up</span></p></div></li>
+    <li><b class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></svg></b><div><h2><span class="hi">WhatsApp पर बिल</span><span class="en" lang="en">Bill on WhatsApp</span></h2><p><span class="hi">काग़ज़ की पर्ची नहीं</span><span class="en" lang="en">No paper slips</span></p></div></li>
+    <li><b class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V12" /><path d="m16 17 2 2 4-4" /><path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753" /><path d="M3.29 7 12 12l8.71-5" /><path d="m7.5 4.27 8.997 5.148" /></svg></b><div><h2><span class="hi">स्टॉक का हिसाब</span><span class="en" lang="en">Stock stays right</span></h2><p><span class="hi">बिल बना, स्टॉक कम हुआ</span><span class="en" lang="en">Every bill lowers the stock</span></p></div></li>
+    <li><b class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></svg></b><div><h2><span class="hi">उधार की सूची</span><span class="en" lang="en">Udhaar list</span></h2><p><span class="hi">किस पर कितना बाकी</span><span class="en" lang="en">Who owes how much</span></p></div></li>
+  </ul>
+</section>
+
+<!-- 4. Problem -->
+<section class="pain">
+  <div class="wrap">
+    <figure class="reveal">
+      <img src="assets/images/before-notebook.webp" alt="शाम को काउंटर पर खुली कॉपी और पर्चियों का ढेर" width="600" height="400" loading="lazy">
+      <figcaption class="slip s1"><span class="hi">पन्ना कहाँ गया?</span><span class="en" lang="en">Where is that page?</span></figcaption>
+      <span class="slip s2"><span class="hi">यह किसका उधार है?</span><span class="en" lang="en">Whose udhaar is this?</span></span>
+    </figure>
+    <div>
+      <p class="pill warm"><span class="hi">कॉपी वाला हिसाब</span><span class="en" lang="en">The notebook way</span></p>
+      <h2><span class="hi">क्या आपकी नर्सरी में भी ऐसा होता है?</span><span class="en" lang="en">Does this happen at your nursery too?</span></h2>
+      <ol class="pains">
+        <li class="reveal"><b class="ic warm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /><path d="M12 17h.01" /></svg></b><div><h3><span class="hi">नए कर्मचारी को पौधों के नाम नहीं पता</span><span class="en" lang="en">New helper doesn't know the plants</span></h3><p><span class="hi">ग्राहक दाम पूछता है, और हर बार आपको ही बुलाना पड़ता है।</span><span class="en" lang="en">A customer asks the price, and you get called every time.</span></p></div></li>
+        <li class="reveal"><b class="ic warm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" /><path d="M2 6h4" /><path d="M2 10h4" /><path d="M2 14h4" /><path d="M2 18h4" /><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" /></svg></b><div><h3><span class="hi">किसका कितना उधार, याद नहीं</span><span class="en" lang="en">Who owes how much? Can't recall</span></h3><p><span class="hi">कॉपी में लिखा तो था, पर पन्ना मिलता नहीं।</span><span class="en" lang="en">It was in the notebook, but the page can't be found.</span></p></div></li>
+        <li class="reveal"><b class="ic warm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></svg></b><div><h3><span class="hi">शाम को हिसाब नहीं मिलता</span><span class="en" lang="en">The evening hisab doesn't match</span></h3><p><span class="hi">कितना नकद, कितना UPI, सब पर्चियों से जोड़ना पड़ता है।</span><span class="en" lang="en">Cash, UPI, everything has to be added up from slips.</span></p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Features -->
+<section class="features" id="features">
+  <div class="wrap">
+    <header class="head"><p class="pill"><span class="hi">खूबियाँ</span><span class="en" lang="en">What it does</span></p><h2><span class="hi">अब ये काम हरा हिसाब करेगा</span><span class="en" lang="en">Now let Hara Hisaab do it</span></h2></header>
+
+    <article class="row reveal">
+      <div class="stage st-photo">
+        <img class="snap" src="assets/images/snake-plant.webp" alt="गमले में स्नेक प्लांट" width="480" height="480" loading="lazy">
+        <div class="phone"><img class="hi" src="assets/screens/found-hi.webp" alt="मिलान मिला: Snake Plant, दाम ₹349, स्टॉक में 10" width="640" height="1132" loading="lazy"><img class="en" src="assets/screens/found-en.webp" alt="Match found: Snake Plant, price ₹349, 10 in stock" width="640" height="1132" loading="lazy"></div>
+        <p class="chip"><b class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></svg></b><span class="hi">पौधा मिल गया</span><span class="en" lang="en">Plant found</span></p>
+      </div>
+      <div class="ftext">
+        <b class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /><circle cx="12" cy="13" r="3" /></svg></b>
+        <h3><span class="hi">नया कर्मचारी भी सही पौधा पहचाने</span><span class="en" lang="en">Even a new helper finds the right plant</span></h3>
+        <p><span class="hi">पौधे की फ़ोटो खींचें। ऐप आपके स्टॉक से उसका नाम और दाम दिखाता है, जाँचकर बिल में जोड़ दें।</span><span class="en" lang="en">Take a photo of the plant. The app shows its name and price from your stock. Check it and add it to the bill.</span></p>
+        <ul><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">नाम, दाम और बचा स्टॉक एक साथ</span><span class="en" lang="en">Name, price and stock left, together</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">मिलते-जुलते पौधे भी दिखते हैं</span><span class="en" lang="en">Similar plants are shown too</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">नाम लिखकर भी खोज सकते हैं</span><span class="en" lang="en">You can also search by name</span></li></ul>
+      </div>
+    </article>
+
+    <article class="row flip reveal">
+      <div class="stage st-bill">
+        <img class="snap" src="assets/images/supplier-bill.webp" alt="हाथ से लिखे सप्लायर बिल का नमूना" width="480" height="565" loading="lazy">
+        <div class="phone"><img class="hi" src="assets/screens/supplier-hi.webp" alt="सप्लायर बिल से पढ़ा गया सामान, स्टॉक में जोड़ने का बटन" width="640" height="1132" loading="lazy"><img class="en" src="assets/screens/supplier-en.webp" alt="Items read from a supplier bill, with an Add to stock button" width="640" height="1132" loading="lazy"></div>
+        <p class="chip"><b class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V12" /><path d="m16 17 2 2 4-4" /><path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753" /><path d="M3.29 7 12 12l8.71-5" /><path d="m7.5 4.27 8.997 5.148" /></svg></b><span class="hi">सारा माल स्टॉक में</span><span class="en" lang="en">All items into stock</span></p>
+      </div>
+      <div class="ftext">
+        <b class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /><path d="M8 11h8" /><path d="M8 7h8" /><path d="M9 7a4 4 0 0 1 0 8H8l3 2" /></svg></b>
+        <h3><span class="hi">सप्लायर का बिल, सीधे स्टॉक में</span><span class="en" lang="en">Supplier's bill, straight into stock</span></h3>
+        <p><span class="hi">हाथ से लिखे या छपे बिल की फ़ोटो लें। सामान जाँचें, और सारा माल एक साथ स्टॉक में जोड़ दें।</span><span class="en" lang="en">Photograph a handwritten or printed bill. Check the items and add them all to stock together.</span></p>
+        <ul><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">एक बिल के 5 पन्ने तक</span><span class="en" lang="en">Up to 5 pages of one bill</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">नया सामान भी जुड़ जाता है</span><span class="en" lang="en">New items get added too</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">बेचने का दाम वहीं तय करें</span><span class="en" lang="en">Set your selling price right there</span></li></ul>
+      </div>
+    </article>
+
+    <article class="row reveal">
+      <div class="stage st-due">
+        <div class="phone"><img class="hi" src="assets/screens/udhaar-hi.webp" alt="किसका उधार बाकी है: चार ग्राहक, कुल ₹1,376" width="640" height="1132" loading="lazy"><img class="en" src="assets/screens/udhaar-en.webp" alt="Who owes money: four customers, ₹1,376 in total" width="640" height="1132" loading="lazy"></div>
+        <p class="chip"><b class="ic warm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 20-8-8h4c5.333 0 5.333-8 0-8" /><path d="M6 4h12" /><path d="M6 8h12" /></svg></b><span class="hi">कुल बाकी एक नज़र में</span><span class="en" lang="en">Total due at a glance</span></p>
+      </div>
+      <div class="ftext">
+        <b class="ic warm"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" /><path d="M2 6h4" /><path d="M2 10h4" /><path d="M2 14h4" /><path d="M2 18h4" /><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" /></svg></b>
+        <h3><span class="hi">किसका कितना उधार, सब सामने</span><span class="en" lang="en">Who owes how much, all in one place</span></h3>
+        <p><span class="hi">हर ग्राहक का बाकी पैसा और कुल उधार एक ही सूची में। कॉपी पलटने की ज़रूरत नहीं।</span><span class="en" lang="en">Each customer's dues and the total udhaar in one list. No turning notebook pages.</span></p>
+        <ul><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">कुछ पैसा अभी, बाकी उधार</span><span class="en" lang="en">Some money now, the rest as udhaar</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">पैसा आए तो वहीं जमा करें</span><span class="en" lang="en">Note the money when it comes in</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">हर ग्राहक का पूरा खाता</span><span class="en" lang="en">A full account for each customer</span></li></ul>
+      </div>
+    </article>
+
+    <article class="row flip reveal">
+      <div class="stage st-day">
+        <div class="phone"><img class="hi" src="assets/screens/home-hi.webp" alt="होम स्क्रीन: आज की बिक्री ₹12,002, नकद, UPI, कार्ड और उधार अलग-अलग" width="640" height="1132" loading="lazy"><img class="en" src="assets/screens/home-en.webp" alt="Home screen: today's sales ₹12,002, split by cash, UPI, card and credit" width="640" height="1132" loading="lazy"></div>
+        <p class="chip"><b class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg></b><span class="hi">आज का हिसाब तैयार</span><span class="en" lang="en">Today's hisab is ready</span></p>
+      </div>
+      <div class="ftext">
+        <b class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg></b>
+        <h3><span class="hi">आज की बिक्री, ऐप खोलते ही</span><span class="en" lang="en">Today's sales, as soon as you open</span></h3>
+        <p><span class="hi">नकद, UPI, कार्ड और उधार, सब अलग-अलग दिखते हैं। शाम को पर्चियाँ नहीं जोड़नी पड़तीं।</span><span class="en" lang="en">Cash, UPI, card and udhaar are shown separately. No adding up slips in the evening.</span></p>
+        <ul><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">कम बचा सामान सामने दिखता है</span><span class="en" lang="en">Items running low are shown</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">दिन, हफ़्ते और महीने की बिक्री</span><span class="en" lang="en">Sales by day, week and month</span></li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="hi">Excel फ़ाइल निकाल सकते हैं</span><span class="en" lang="en">You can save an Excel file</span></li></ul>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- 6. How it works -->
+<section class="how" id="how">
+  <div class="wrap">
+    <header class="head mid"><p class="pill"><span class="hi">कैसे चलता है</span><span class="en" lang="en">How it works</span></p><h2><span class="hi">तीन कदम में बिल</span><span class="en" lang="en">A bill in three steps</span></h2></header>
+    <ol class="steps">
+      <li class="reveal"><b class="num">1</b><div class="card"><div class="peek"><img class="hi" src="assets/screens/step-customer-hi.webp" alt="ग्राहक चुनने की स्क्रीन" width="640" height="427" loading="lazy"><img class="en" src="assets/screens/step-customer-en.webp" alt="Screen for choosing the customer" width="640" height="427" loading="lazy"></div><h3><span class="hi">ग्राहक चुनें</span><span class="en" lang="en">Choose the customer</span></h3><p><span class="hi">नाम या फ़ोन नंबर से खोजें। नया ग्राहक वहीं जोड़ लें।</span><span class="en" lang="en">Search by name or phone number. Add a new customer right there.</span></p></div></li>
+      <li class="reveal"><b class="num">2</b><div class="card"><div class="peek"><img class="hi" src="assets/screens/step-scan-hi.webp" alt="फ़ोटो खींचकर सामान जोड़ने की स्क्रीन" width="640" height="427" loading="lazy"><img class="en" src="assets/screens/step-scan-en.webp" alt="Screen for adding items by photo" width="640" height="427" loading="lazy"></div><h3><span class="hi">पौधा जोड़ें</span><span class="en" lang="en">Add the plant</span></h3><p><span class="hi">फ़ोटो खींचें, या नाम लिखकर खोजें।</span><span class="en" lang="en">Take a photo, or search by name.</span></p></div></li>
+      <li class="reveal"><b class="num">3</b><div class="card"><div class="peek"><img class="hi" src="assets/screens/step-pay-hi.webp" alt="भुगतान के बटन: नकद, UPI, कार्ड, उधार" width="640" height="427" loading="lazy"><img class="en" src="assets/screens/step-pay-en.webp" alt="Payment buttons: cash, UPI, card, credit" width="640" height="427" loading="lazy"></div><h3><span class="hi">पैसे लें, बिल भेजें</span><span class="en" lang="en">Take payment, send bill</span></h3><p><span class="hi">नकद, UPI, कार्ड या उधार चुनें। फिर बिल WhatsApp पर भेजें।</span><span class="en" lang="en">Choose cash, UPI, card or udhaar. Then send the bill on WhatsApp.</span></p></div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 7. Video. Files: assets/video/intro-wide.mp4 (computer) and intro-tall.mp4 (phone) -->
+<section class="video" id="video">
+  <div class="wrap">
+    <header class="head mid"><h2><span class="hi">एक मिनट में पूरा ऐप देखें</span><span class="en" lang="en">See the app in one minute</span></h2><p class="lead"><span class="hi">फ़ोटो से बिल, सप्लायर बिल से स्टॉक, और उधार।</span><span class="en" lang="en">Bills from photos, stock from supplier bills, and udhaar.</span></p></header>
+    <div class="player reveal">
+      <button type="button" data-play aria-label="Play video"><picture><source media="(max-width: 599px)" srcset="assets/video/poster-phone.webp" width="720" height="666"><img src="assets/video/poster.webp" alt="" width="1280" height="720" loading="lazy"></picture><span class="play"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg></span><span class="pill len"><span class="hi">1 मिनट, हिंदी में</span><span class="en" lang="en">1 minute, in Hindi</span></span></button>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Who it is for -->
+<section class="who">
+  <div class="wrap">
+    <header class="head"><h2><span class="hi">आपकी दुकान कैसी भी हो</span><span class="en" lang="en">Whatever your shop is like</span></h2></header>
+    <ul class="cards">
+      <li class="card reveal"><img src="assets/images/small-nursery.webp" alt="" width="600" height="400" loading="lazy"><div><h3><span class="hi">छोटी नर्सरी</span><span class="en" lang="en">Small nursery</span></h3><p><span class="hi">एक ही फ़ोन से बिल, स्टॉक और उधार। अलग कंप्यूटर नहीं चाहिए।</span><span class="en" lang="en">Bills, stock and udhaar from one phone. No separate computer.</span></p></div></li>
+      <li class="card reveal"><img src="assets/images/wholesale-nursery.webp" alt="" width="600" height="400" loading="lazy"><div><h3><span class="hi">होलसेल नर्सरी</span><span class="en" lang="en">Wholesale nursery</span></h3><p><span class="hi">पहले कोटेशन भेजें, फिर बिल बनाएँ। ग्राहक का GST नंबर भी बिल में।</span><span class="en" lang="en">Send a quotation first, then make the bill. The customer's GST number goes on it too.</span></p></div></li>
+      <li class="card reveal"><img src="assets/images/garden-shop.webp" alt="" width="600" height="400" loading="lazy"><div><h3><span class="hi">गमले और खाद की दुकान</span><span class="en" lang="en">Garden shop</span></h3><p><span class="hi">गमले, खाद और बीज भी जोड़ें। पीस, किलो, लीटर या बैग में बेचें।</span><span class="en" lang="en">Add pots, fertiliser and seeds too. Sell by piece, kilo, litre or bag.</span></p></div></li>
+    </ul>
+  </div>
+</section>
+
+<!-- 9. Trust. Counts checked against the live app, 23 Dec 2026. -->
+<section class="trust">
+  <div class="wrap">
+    <header class="head mid"><h2><span class="hi">अब तक का हिसाब</span><span class="en" lang="en">Hara Hisaab so far</span></h2></header>
+    <ul class="stats">
+      <li><strong data-count="2">2</strong><span><span class="hi">नर्सरियाँ जुड़ी हैं</span><span class="en" lang="en">nurseries joined</span></span></li>
+      <li><strong><b data-count="125">125</b>+</strong><span><span class="hi">बिल बन चुके हैं</span><span class="en" lang="en">bills made</span></span></li>
+      <li><strong data-count="4">4</strong><span><span class="hi">भुगतान के तरीके</span><span class="en" lang="en">ways to take payment</span></span></li>
+      <li><strong data-count="2">2</strong><span><span class="hi">भाषाएँ, हिंदी और अंग्रेज़ी</span><span class="en" lang="en">languages, Hindi and English</span></span></li>
+    </ul>
+    <!-- Owner quotes go here once they are real: add <ul class="cards quotes"> with one <li class="card"> per owner (styles are ready). -->
+  </div>
+</section>
+
+<!-- 10. Pricing: left out. No confirmed price exists in the project. -->
+
+<!-- 11. FAQ -->
+<section class="faq" id="faq">
+  <div class="wrap">
+    <header class="head"><p class="pill"><span class="hi">सवाल</span><span class="en" lang="en">Questions</span></p><h2><span class="hi">आपके सवाल, सीधे जवाब</span><span class="en" lang="en">Your questions, plain answers</span></h2><p><span class="hi">और कुछ पूछना है? WhatsApp पर लिखें।</span><span class="en" lang="en">Something else to ask? Message us on WhatsApp.</span></p><a class="btn js-wa" href="#top"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 18.2c-1.6 0-3-.4-4.300-1.200l-.3-.2-3 .8.8-2.900-.2-.3A8.200 8.200 0 1 1 12 20.200m4.500-6.100c-.2-.1-1.500-.7-1.700-.8s-.4-.1-.5.1-.6.8-.8 1-.3.2-.5.1a6.700 6.700 0 0 1-3.300-2.900c-.3-.4.3-.4.7-1.300.1-.2 0-.3 0-.4l-.8-1.900c-.2-.5-.4-.4-.5-.4h-.5a1 1 0 0 0-.7.3 2.900 2.900 0 0 0-.9 2.200 5 5 0 0 0 1.100 2.700 11.500 11.500 0 0 0 4.400 3.900c1.600.7 2.300.8 3.100.6a2.600 2.600 0 0 0 1.700-1.200 2.100 2.100 0 0 0 .2-1.200c-.1-.1-.3-.2-.5-.3"/></svg><span><span class="hi">WhatsApp करें</span><span class="en" lang="en">WhatsApp us</span></span></a></header>
+    <div>
+    <details open><summary><span class="hi">क्या इंटरनेट चाहिए?</span><span class="en" lang="en">Do I need internet?</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p><span class="hi">हाँ। बिल बनाने और फ़ोटो पढ़ने के लिए फ़ोन में इंटरनेट चालू होना चाहिए।</span><span class="en" lang="en">Yes. Your phone needs internet to make bills and read photos.</span></p></details>
+    <details><summary><span class="hi">क्या ऐप हिंदी में है?</span><span class="en" lang="en">Is the app in Hindi?</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p><span class="hi">हाँ, ऐप हिंदी और अंग्रेज़ी दोनों में चलता है। ग्राहक को जाने वाला बिल अंग्रेज़ी में बनता है।</span><span class="en" lang="en">Yes, the app works in Hindi and English. The bill your customer gets is in English.</span></p></details>
+    <details><summary><span class="hi">फ़ोटो से ग़लत पौधा आ जाए तो?</span><span class="en" lang="en">What if the photo shows the wrong plant?</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p><span class="hi">बिल में जोड़ने से पहले आप ख़ुद जाँचते हैं। ऐप आपके स्टॉक के मिलते-जुलते पौधे भी दिखाता है, और आप नाम लिखकर भी खोज सकते हैं।</span><span class="en" lang="en">You check it before it goes on the bill. The app also shows similar plants from your stock, and you can search by name.</span></p></details>
+    <details><summary><span class="hi">क्या मेरे कर्मचारी भी बिल बना सकते हैं?</span><span class="en" lang="en">Can my workers make bills too?</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p><span class="hi">हाँ। वे अपने फ़ोन नंबर और PIN से खोलते हैं। कौन बिल बनाए और कौन स्टॉक बदले, यह आप तय करते हैं।</span><span class="en" lang="en">Yes. They open it with their phone number and PIN. You decide who can make bills and who can change stock.</span></p></details>
+    <details><summary><span class="hi">क्या GST वाला बिल बनता है?</span><span class="en" lang="en">Does it make GST bills?</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p><span class="hi">हाँ। दुकान की GST जानकारी भरने पर बिल में GST नंबर और टैक्स दिखता है।</span><span class="en" lang="en">Yes. Once you fill in your shop's GST details, the bill shows your GST number and the tax.</span></p></details>
+    <details><summary><span class="hi">क्या हर बिल में ग्राहक का नंबर चाहिए?</span><span class="en" lang="en">Does every bill need the customer's number?</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></summary><p><span class="hi">हाँ, नाम और फ़ोन नंबर चाहिए। एक बार भरने के बाद अगली बार बस नाम से चुन लें।</span><span class="en" lang="en">Yes, a name and phone number. Fill them once, and next time just pick the name.</span></p></details>
+    </div>
+  </div>
+</section>
+
+<!-- 12. Final call to action -->
+<section class="final">
+  <div class="wrap reveal">
+    <h2><span class="hi">आज से हिसाब फ़ोन में रखें</span><span class="en" lang="en">Keep your hisab on your phone</span></h2>
+    <p class="lead"><span class="hi">अपनी नर्सरी के लिए हमें WhatsApp पर लिखें।</span><span class="en" lang="en">Message us on WhatsApp about your nursery.</span></p>
+    <div class="cta"><a class="btn js-wa" href="#top"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 18.2c-1.6 0-3-.4-4.300-1.200l-.3-.2-3 .8.8-2.900-.2-.3A8.200 8.200 0 1 1 12 20.200m4.500-6.100c-.2-.1-1.500-.7-1.700-.8s-.4-.1-.5.1-.6.8-.8 1-.3.2-.5.1a6.700 6.700 0 0 1-3.300-2.900c-.3-.4.3-.4.7-1.300.1-.2 0-.3 0-.4l-.8-1.900c-.2-.5-.4-.4-.5-.4h-.5a1 1 0 0 0-.7.3 2.900 2.900 0 0 0-.9 2.200 5 5 0 0 0 1.100 2.700 11.500 11.500 0 0 0 4.400 3.900c1.600.7 2.300.8 3.100.6a2.600 2.600 0 0 0 1.700-1.200 2.100 2.100 0 0 0 .2-1.200c-.1-.1-.3-.2-.5-.3"/></svg><span><span class="hi">WhatsApp करें</span><span class="en" lang="en">WhatsApp us</span></span></a></div>
+    <a class="number js-wa" href="#top"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" ry="2" /><path d="M12 18h.01" /></svg><span data-show-number>+91 80105 58531</span></a>
+  </div>
+</section>
+
+</main>
+
+<!-- 13. Footer -->
+<footer class="foot">
+  <div class="wrap">
+    <div><a class="brand" href="#top"><img src="assets/images/mark-on-dark.svg" alt="" width="48" height="48" loading="lazy"><span><span class="hi">हरा हिसाब</span><span class="en" lang="en">Hara Hisaab</span></span></a><p><span class="hi">नर्सरी की दुकान का ऐप। बिल, स्टॉक और उधार, एक ही फ़ोन में।</span><span class="en" lang="en">The app for plant nurseries. Bills, stock and udhaar on one phone.</span></p></div>
+    <nav aria-label="Footer"><h2><span class="hi">पेज पर देखें</span><span class="en" lang="en">On this page</span></h2><a href="#features"><span class="hi">खूबियाँ</span><span class="en" lang="en">Features</span></a><a href="#how"><span class="hi">कैसे चलता है</span><span class="en" lang="en">How it works</span></a><a href="#faq"><span class="hi">सवाल</span><span class="en" lang="en">Questions</span></a><a href="#video"><span class="hi">वीडियो</span><span class="en" lang="en">Video</span></a></nav>
+    <div class="contact"><h2><span class="hi">बात करें</span><span class="en" lang="en">Contact</span></h2><p><a class="js-wa" href="#top">WhatsApp: <span data-show-number>+91 80105 58531</span></a></p></div>
+  </div>
+  <div class="wrap legal">
+    <p>© 2026 <span class="hi">हरा हिसाब</span><span class="en" lang="en">Hara Hisaab</span></p>
+    <p><span class="hi">स्क्रीन पर दिखे नाम, दाम और रकम नमूने हैं।</span><span class="en" lang="en">Names, prices and amounts on the screens are samples.</span></p>
+  </div>
+</footer>
+
+<div class="sticky" hidden><a class="btn js-wa" href="#top"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 18.2c-1.6 0-3-.4-4.300-1.200l-.3-.2-3 .8.8-2.900-.2-.3A8.200 8.200 0 1 1 12 20.200m4.500-6.100c-.2-.1-1.500-.7-1.700-.8s-.4-.1-.5.1-.6.8-.8 1-.3.2-.5.1a6.700 6.700 0 0 1-3.300-2.900c-.3-.4.3-.4.7-1.300.1-.2 0-.3 0-.4l-.8-1.900c-.2-.5-.4-.4-.5-.4h-.5a1 1 0 0 0-.7.3 2.900 2.900 0 0 0-.9 2.200 5 5 0 0 0 1.100 2.700 11.500 11.500 0 0 0 4.400 3.900c1.600.7 2.300.8 3.100.6a2.600 2.600 0 0 0 1.700-1.200 2.100 2.100 0 0 0 .2-1.200c-.1-.1-.3-.2-.5-.3"/></svg><span><span class="hi">WhatsApp करें</span><span class="en" lang="en">WhatsApp us</span></span></a></div>
+<div class="toast" role="status" aria-live="polite"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
