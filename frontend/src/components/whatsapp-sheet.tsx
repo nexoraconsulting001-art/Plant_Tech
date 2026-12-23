@@ -1,4 +1,4 @@
-// More > WhatsApp app: which WhatsApp opens for bills, quotes and messages on this phone (src/whatsapp.ts).
+// More > Settings > WhatsApp app: which WhatsApp opens for bills, quotes and messages on this phone (src/whatsapp.ts).
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 

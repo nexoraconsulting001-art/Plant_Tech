@@ -3,13 +3,13 @@
 The owner gets two kinds of notification on their phone: **low stock** (a product reaches its "Low-stock alert at"
 level, runs out, or is sold below zero; once a day per product) and **today's sales summary** (once a day, 9 pm
 by default). Employees never get them. The owner turns each on or off, and picks the summary time, in
-**More → Notifications**. The same screen has **Send a test notification**.
+**More → Settings → Notifications**. The same screen has **Send a test notification**.
 
 The code is in place. Before notifications reach a phone, the steps below are needed. They are done once, by
 the owner, in their own Google and Expo accounts. Keys stay in those accounts: nothing secret goes into git.
 
 ## What works without this setup
-- **Browser and old phones:** the Home "Low stock" card, the More → Notifications screen and its settings work
+- **Browser and old phones:** the Home "Low stock" card, the More → Settings → Notifications screen and its settings work
   anywhere.
 - **Phones without notifications:** a phone with the current QA app (1.1.0), or a new build without Firebase,
   simply gets no notifications. Nothing breaks.
@@ -54,7 +54,7 @@ PUSH_ENABLED=1
 1. **Build:** a new QA APK (only after the owner's browser check and go-ahead, as always).
 2. **Log in as the owner on the phone.** Android 13+ asks "Allow Hara Hisaab to send notifications?" once.
    Allow it.
-3. **Test:** More → Notifications shows "This phone gets notifications". Tap **Send a test notification**. It
+3. **Test:** More → Settings → Notifications shows "This phone gets notifications". Tap **Send a test notification**. It
    should arrive within a few seconds, and tapping it opens the Notifications screen.
 4. **Low stock:** set a product's "Low-stock alert at" to just below its stock, then bill one. A "Low stock"
    notification arrives. Tapping it opens Products with the Low filter. It comes once a day per product.

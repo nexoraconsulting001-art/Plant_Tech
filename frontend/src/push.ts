@@ -18,7 +18,7 @@ import { storage } from "@/src/utils/storage";
 const NATIVE = Platform.OS !== "web";
 const CHANNEL = "alerts"; // the server sends to this Android channel (push.py)
 const TOKEN_KEY = "nurserypos_push_token_v1"; // the token this phone signed up, so logging out can remove it
-const ASKED_KEY = "nurserypos_push_asked_v1"; // asked once by itself; after that only from More → Notifications
+const ASKED_KEY = "nurserypos_push_asked_v1"; // asked once by itself; after that only from More → Settings → Notifications
 
 export type PushState = "on" | "off" | "unavailable";
 let removing: Promise<void> = Promise.resolve(); // a sign-up waits for a removal still on its way

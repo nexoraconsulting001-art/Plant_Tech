@@ -133,7 +133,7 @@ Owner A adds employee W (Employees → Manage → Add employee). Test with W log
 | # | Steps | Expected | P | ✅/❌ | Notes |
 |---|---|---|---|---|---|
 | F.1 | Shop A adds "Snake Plant" with its own photo | Shop B sees no picture for it until the admin taps "Looks good" (F.2); then Shop B sees that picture | 1 | | |
-| F.2 | Admin (9654346434): More → Shared pictures | List of all library plants; filters work; "New" badge on F.1's picture | 1 | | |
+| F.2 | Admin (9654346434): More → Admin tools → Shared pictures | List of all library plants; filters work; "New" badge on F.1's picture | 1 | | |
 | F.3 | Admin: "Looks good" on a New picture | Badge changes to Checked | 2 | | |
 | F.4 | Admin: tap a plant → Remove picture → Remove | Asks first; then "No picture"; shops without their own photo show the plant icon again | 1 | | |
 | F.4a | Admin: edit Hindi name; Delete from library | Hindi name shows in Add product suggestions; deleted plant no longer suggested | 2 | | |
@@ -184,7 +184,7 @@ Owner A adds employee W (Employees → Manage → Add employee). Test with W log
 | G.23a | A line that matched nothing, and a wrong match | "Choose": close matches, a search, or "Sell on this bill only"; "Change" on a matched line does the same; "Add N items to the order" stays off until every line has a product or is removed | 1 | | |
 | G.23b | Employee: a paper order with more than the stock of an item | Red note, "Add" off (as on the order screen); the owner gets the amber warning and may add | 1 | | |
 | G.23c | A photo that is not an order; 6 pages | "Not an order" with Retake; "Too many pages" (5 at most, each page is one scan of the daily limit) | 2 | | |
-| G.24 | Keyboard: category name (More → Categories), the stock / UPI / cancel-bill sheets, product search lists | The field being typed in is always above the keyboard; lists scroll to their last item | 1 | | |
+| G.24 | Keyboard: category name (More → Shop details → Categories), the stock / UPI / cancel-bill sheets, product search lists | The field being typed in is always above the keyboard; lists scroll to their last item | 1 | | |
 
 ## H. Payment and the bill
 | # | Steps | Expected | P | ✅/❌ | Notes |
@@ -298,10 +298,10 @@ Owner A adds employee W (Employees → Manage → Add employee). Test with W log
 | M.10 | A plant photo among bill pages | Alert "Page not recognised" naming the page | 2 | | |
 | M.11 | Try to add a 6th page | Add page buttons disappear at 5 pages | 2 | | |
 
-## S. Suppliers (owner: More → Suppliers)
+## S. Suppliers (owner: More → Suppliers and bills)
 | # | Steps | Expected | P | ✅/❌ | Notes |
 |---|---|---|---|---|---|
-| S.1 | Supplier bill from a new supplier with phone, GSTIN and address printed | Review shows "New supplier" with name and phone filled; after saving, More → Suppliers lists it with phone, GSTIN and address | 1 | | |
+| S.1 | Supplier bill from a new supplier with phone, GSTIN and address printed | Review shows "New supplier" with name and phone filled; after saving, More → Suppliers and bills lists it with phone, GSTIN and address | 1 | | |
 | S.2 | A second bill from the same supplier ("M/s Green Farms Pvt. Ltd." vs "Green Farms", or same phone / GSTIN) | Review shows the saved supplier (green card); no second supplier is created; only missing details are filled in | 1 | | |
 | S.3 | Suppliers → Add with a name, phone or GSTIN that already exists | Refused: "This supplier already exists as …" | 1 | | |
 | S.4 | Open a supplier | Phone (Call / WhatsApp), GSTIN, address, notes, total bought, every bill; tapping a bill shows its items and page photos | 1 | | |
