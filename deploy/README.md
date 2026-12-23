@@ -5,7 +5,7 @@ NurseryPOS runs on the **shared** Oracle VM (`svc-agent`, `140.238.251.141`). Ot
 | | Production | Staging (QA) |
 |---|---|---|
 | Branch | `main` | `staging` |
-| URL | **https://nurserypos.140-238-251-141.sslip.io** | **https://nurserypos-staging.140-238-251-141.sslip.io** |
+| URL | **https://nurserypos.140-238-251-141.sslip.io** | **https://api-qa.harahisab.in** |
 | Port (127.0.0.1 only) | 8120 | 8130 |
 | Folder on the VM | `~/harahisaab-prod` | `~/harahisaab-staging` |
 | Compose project / volumes | `harahisaab-prod`; volumes keep their old names (`nurserypos_mongo`, `nurserypos_data`, via `VOLUME_PREFIX=nurserypos`) | `harahisaab-staging` (`VOLUME_PREFIX=nurserypos-staging`, its own database) |

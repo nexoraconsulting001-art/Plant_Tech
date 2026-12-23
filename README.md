@@ -14,7 +14,7 @@ A mobile point-of-sale app for plant nurseries. Staff photograph a plant, AI (Cl
 | | Branch | API | App |
 |---|---|---|---|
 | Production | `main` | https://nurserypos.140-238-251-141.sslip.io | "NurseryPOS" (`eas build --profile prod-apk`) |
-| Staging / QA | `staging` | https://nurserypos-staging.140-238-251-141.sslip.io | "NurseryPOS QA" (`eas build --profile staging`) |
+| Staging / QA | `staging` | https://api-qa.harahisab.in | "NurseryPOS QA" (`eas build --profile staging`) |
 
 Every push and pull request runs the checks in `.github/workflows/ci.yml` (lint, tests on a real MongoDB replica set, dependency and image audits, secret scan, app checks). Pushing to `staging` or `main` then deploys automatically (`.github/workflows/deploy.yml`; `main` waits for an approval). Server details are in [deploy/README.md](deploy/README.md), operations (deploy, rollback, restore, incidents, secrets, scaling) in [docs/RUNBOOK.md](docs/RUNBOOK.md), load tests in [loadtest/README.md](loadtest/README.md), and the manual test script is [docs/QA-CHECKLIST.md](docs/QA-CHECKLIST.md).
 

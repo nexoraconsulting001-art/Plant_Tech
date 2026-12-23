@@ -7,7 +7,7 @@ network, big fonts, employees going where they shouldn't, and direct API calls t
 - **Browser** (fastest): http://localhost:8083 while Claude's preview runs; it talks to the staging server.
   Camera, Android back button, Download folder and phone font size can only be checked on a phone.
 - **Phone**: the "NurseryPOS QA" app (staging server). Prod app only for section R.
-- **API** (section P): `curl` or Postman against `https://nurserypos-staging.140-238-251-141.sslip.io`.
+- **API** (section P): `curl` or Postman against `https://api-qa.harahisab.in`.
   Get a token with `POST /api/auth/login {"phone": "...", "password": "..."}` and send `Authorization: Bearer <token>`.
 
 **Before you start**

@@ -72,7 +72,7 @@ jobs:
           EAS_ENVIRONMENT: ${{ inputs.channel == 'production' && 'production' || 'preview' }}
           # An update is bundled here, not by the build: these must match the channel's profile in frontend/eas.json
           # (variable APP_BACKEND_URL per GitHub Environment once the domain exists, decision D1).
-          EXPO_PUBLIC_BACKEND_URL: ${{ vars.APP_BACKEND_URL || (inputs.channel == 'production' && 'https://nurserypos.140-238-251-141.sslip.io' || 'https://nurserypos-staging.140-238-251-141.sslip.io') }}
+          EXPO_PUBLIC_BACKEND_URL: ${{ vars.APP_BACKEND_URL || (inputs.channel == 'production' && 'https://nurserypos.140-238-251-141.sslip.io' || 'https://api-qa.harahisab.in') }}
           APP_VARIANT: ${{ inputs.channel == 'staging' && 'staging' || '' }}
         run: |
           npx --yes eas-cli@25.0.0 update --channel "$CHANNEL" --environment "$EAS_ENVIRONMENT" --message "$MESSAGE" --non-interactive

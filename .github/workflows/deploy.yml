@@ -121,7 +121,7 @@ jobs:
       - name: Public address
         id: site
         env:
-          URL: ${{ vars.PUBLIC_URL || (github.ref_name == 'main' && 'https://nurserypos.140-238-251-141.sslip.io' || 'https://nurserypos-staging.140-238-251-141.sslip.io') }}
+          URL: ${{ vars.PUBLIC_URL || (github.ref_name == 'main' && 'https://nurserypos.140-238-251-141.sslip.io' || 'https://api-qa.harahisab.in') }}
         run: echo "url=${URL%/}" >> "$GITHUB_OUTPUT"
       - name: Deploy over SSH
         env:

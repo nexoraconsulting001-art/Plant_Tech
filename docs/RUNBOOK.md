@@ -7,7 +7,7 @@ Server layout and first-time setup: [deploy/README.md](../deploy/README.md). The
 | | Production | Staging (QA) |
 |---|---|---|
 | Branch / GitHub Environment | `main` / `production` (approval needed) | `staging` / `staging` |
-| API | `PUBLIC_URL` variable, today https://nurserypos.140-238-251-141.sslip.io | https://nurserypos-staging.140-238-251-141.sslip.io |
+| API | `PUBLIC_URL` variable, today https://nurserypos.140-238-251-141.sslip.io | https://api-qa.harahisab.in (since 23 Dec 2026; the old https://nurserypos-staging.140-238-251-141.sslip.io still answers, for older QA apps and bill links); web app https://app-qa.harahisab.in |
 | On the VM | `~/harahisaab-prod`, port 8120, project `harahisaab-prod` (before the rename: `~/Plant_Tech`, `nurserypos`) | `~/harahisaab-staging`, port 8130, project `harahisaab-staging` (before: `~/Plant_Tech-staging`, `nurserypos-staging`) |
 | Deploy log | `~/.harahisaab/prod/deploy.log` | `~/.harahisaab/staging/deploy.log` |
 

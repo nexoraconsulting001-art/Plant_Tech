@@ -14,7 +14,7 @@
       },
       "env": {
         "APP_VARIANT": "development",
-        "EXPO_PUBLIC_BACKEND_URL": "https://nurserypos-staging.140-238-251-141.sslip.io",
+        "EXPO_PUBLIC_BACKEND_URL": "https://api-qa.harahisab.in",
         "SENTRY_ALLOW_FAILURE": "true"
       }
     },
@@ -28,7 +28,7 @@
       },
       "env": {
         "APP_VARIANT": "staging",
-        "EXPO_PUBLIC_BACKEND_URL": "https://nurserypos-staging.140-238-251-141.sslip.io",
+        "EXPO_PUBLIC_BACKEND_URL": "https://api-qa.harahisab.in",
         "SENTRY_ALLOW_FAILURE": "true"
       }
     },

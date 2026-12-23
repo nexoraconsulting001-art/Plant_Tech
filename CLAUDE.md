@@ -7,7 +7,7 @@ line ~544); `docs/ROADMAP.md` is the order of work (open issues, then iOS, then 
 ## Branches
 - `prod-ready`: the working branch. It holds everything: the testers' round (`staging`), the 14 production work
   packages (merged `pkg/wp*` branches), the review fixes and the load-test fixes. Work here unless told otherwise.
-- `staging`: pushing it deploys the backend to QA (https://nurserypos-staging.140-238-251-141.sslip.io) through
+- `staging`: pushing it deploys the backend to QA (https://api-qa.harahisab.in; the old https://nurserypos-staging.140-238-251-141.sslip.io still answers) through
   `.github/workflows/deploy.yml`. Push it only when the owner asks; bringing `prod-ready` into `staging` is an
   owner decision.
 - `main`: production. Released on 9 Nov 2026 (aad471f, the same server code as `staging`); production's data was

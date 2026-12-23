@@ -1,6 +1,7 @@
 """WP-11 CI/CD and deploy: the workflows are well formed and pinned, and deploy/deploy.sh swaps, waits for /readyz
 and rolls back by itself. The deploy script runs for real against fake `docker`, `curl` and `git` commands (no
 Docker needed), so these tests run in CI and on a laptop with Git Bash."""
+import json
 import os
 import re
 import shutil
@@ -542,3 +543,16 @@ def test_backup_without_keys_or_choice_stays_local_and_alerts(tmp_path):
     r, calls, backups = _backup_run(tmp_path, "BACKUP_RCLONE_REMOTE=r2-backup:hh/prod\n")
     assert r.returncode == 1 and "not encrypted or off the VM" in r.stderr and calls == ""
     assert len(list(backups.iterdir())) == 1
+
+
+def test_qa_app_builds_and_updates_use_the_same_server():
+    """An app update is bundled by eas-update.yml, not by eas.json: with another address there, an update would
+    quietly move the QA app to that server. The deploy's health check must look at the same one."""
+    repo = DEPLOY.parent
+    eas = json.loads((repo / "frontend" / "eas.json").read_text())["build"]
+    qa = "https://api-qa.harahisab.in"
+    assert eas["staging"]["env"]["EXPO_PUBLIC_BACKEND_URL"] == eas["development"]["env"]["EXPO_PUBLIC_BACKEND_URL"] == qa
+    for workflow in ("eas-update.yml", "deploy.yml"):
+        text = (repo / ".github" / "workflows" / workflow).read_text()
+        assert f"|| '{qa}')" in text, workflow
+        assert "nurserypos-staging." not in text, workflow
