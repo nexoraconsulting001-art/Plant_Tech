@@ -21,6 +21,7 @@ export type User = {
   name: string;
   phone: string | null;
   email: string | null;
+  email_prompt?: boolean; // an owner without a saved email: the home screen asks for one
   role: "owner" | "worker";
   permissions: Record<Permission, boolean>;
   is_admin: boolean;

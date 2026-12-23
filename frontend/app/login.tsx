@@ -4,6 +4,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 
+import { useEmailOtp } from "@/src/app-config";
 import { useAuth } from "@/src/auth";
 import { useToast } from "@/src/components/toast";
 import { BrandMark } from "@/src/components/brand";
@@ -18,6 +19,7 @@ export default function Login() {
   const router = useRouter();
   const toast = useToast();
   const { login, googleLogin } = useAuth();
+  const emailOtp = useEmailOtp();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -53,6 +55,12 @@ export default function Login() {
         </View>
         <Button title={t("Log in")} icon="login" onPress={submit} loading={busy}
           disabled={!normalizePhone(phone) || !password} testID="login-submit" />
+        {emailOtp && (
+          <Pressable onPress={() => router.push({ pathname: "/forgot", params: phone ? { phone } : {} })} testID="login-forgot"
+            style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
+            <T v="bold" color={colors.green}>{t("Forgot password?")}</T>
+          </Pressable>
+        )}
         {googleAvailable && (
           <Button title={t("Continue with Google (owners)")} icon="google" variant="outline"
             onPress={async () => {
@@ -66,7 +74,8 @@ export default function Login() {
         )}
         <View style={{ padding: spacing.lg, borderRadius: 14, backgroundColor: colors.page, gap: 6 }}>
           <T v="small" style={{ color: colors.inkSoft }}>
-            {t("Forgot your password? Employees can ask the shop owner to set a new PIN. Owners can sign in with Google if they used it, or contact support.")}
+            {emailOtp ? t("Employees who forgot their PIN: please ask the shop owner to set a new one.")
+              : t("Forgot your password? Employees can ask the shop owner to set a new PIN. Owners can contact support.")}
           </T>
         </View>
         <Pressable onPress={() => router.replace("/signup")} style={{ minHeight: 52, alignItems: "center", justifyContent: "center" }}>

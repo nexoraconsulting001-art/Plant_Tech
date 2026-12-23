@@ -31,6 +31,10 @@ Screen tests run against the local test server (`backend/tests/devserver.py`: a 
 | AUTH-02 | The owner logs in with phone and password | auth.spec.ts |
 | AUTH-03 | A wrong password is refused; the owner stays on the login screen | auth.spec.ts |
 | AUTH-04 | The owner logs out from More and lands on the welcome screen | auth.spec.ts |
+| EMAIL-01 | Sign-up needs an email; a wrong OTP is refused, a mistyped address can be changed, and the right OTP opens the shop setup | email.spec.ts |
+| EMAIL-02 | A forgotten password is reset with the OTP from the email; the old password then fails and the new one works | email.spec.ts |
+| EMAIL-03 | An owner without a saved email is asked on the home screen (Later asks again next time) and adds it with password and OTP | email.spec.ts |
+| EMAIL-04 | The owner sees the saved email in Shop details and changes it | email.spec.ts |
 | BILL-01 | A cash bill for a new customer is saved, shows as paid, with the order's total | billing.spec.ts |
 | BILL-02 | A decimal quantity (1.5) is kept on the order and on the bill, total 1.5 times the price | billing.spec.ts |
 | BILL-03 | A bill with two items adds both to the total | billing.spec.ts |
@@ -54,7 +58,7 @@ Grouped by file in the report. The main areas:
 
 | Area | Files |
 |---|---|
-| Sign up, login, roles | test_auth, test_roles_and_tenancy, test_account |
+| Sign up, login, roles | test_auth, test_email_otp, test_roles_and_tenancy, test_account |
 | Bills and GST | test_discounts, test_sales, test_sale_txn, test_gst, test_units, test_short_stock, test_bill_correction, test_idempotency, test_app_billing_contract |
 | Credit and customers | test_credit, test_customers |
 | Orders and quotes | test_quotes, test_carts_today, test_paper_orders |
@@ -81,3 +85,5 @@ Grouped by file in the report. The main areas:
 | PHONE-08 | The app updates itself after a release (close and open twice) and keeps the login |
 | PHONE-09 | iPhone web app: Safari > Share > Add to Home Screen shows the Hara Hisaab icon; it opens full screen, clear of the notch and home bar |
 | PHONE-10 | iPhone web app: a report export downloads from the Home Screen app, and a bill opens for printing |
+| PHONE-11 | Sign up with a real email: the OTP arrives within a minute, in the inbox and not in spam, and is accepted |
+| PHONE-12 | Forgot password on the login screen: the OTP arrives by email, the new password works, and the owner's other phone is logged out |

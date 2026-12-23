@@ -103,6 +103,10 @@ class Settings(BaseSettings):
     google_client_ids: Annotated[list[str], NoDecode] = Field(default_factory=list)
     admin_phones: Annotated[list[str], NoDecode] = Field(default_factory=list)
 
+    # OTPs by email (email_otp.py): confirming an owner's address and resetting a password. On when both are set.
+    resend_api_key: str = ""
+    email_from: str = ""  # e.g. Hara Hisaab <no-reply@harahisab.in>; the domain must be verified in Resend
+
     push_enabled: bool = False
     expo_access_token: str = ""
 
@@ -142,6 +146,8 @@ class Settings(BaseSettings):
                 problems.append("JWT_SECRET must be at least 32 characters (openssl rand -hex 32)")
             if self.auto_migrate:
                 problems.append("AUTO_MIGRATE is for dev and tests; run `python -m migrations up` instead")
+            if bool(self.resend_api_key.strip()) != bool(self.email_from.strip()):
+                problems.append("RESEND_API_KEY and EMAIL_FROM go together: set both, or neither")
         if self.env == "production":
             if self.storage_backend != "r2":
                 problems.append("STORAGE_BACKEND must be r2 in production")
@@ -161,6 +167,10 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.env == "production"
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.resend_api_key.strip() and self.email_from.strip())
 
     @property
     def in_flight_limit(self) -> int:
@@ -187,6 +197,7 @@ class Settings(BaseSettings):
     def feature_flags(self) -> dict:
         """What GET /api/config tells the app. Additive only: older apps ignore what they don't know."""
         return {"push": self.push_enabled, "google_sign_in": bool(self.google_client_ids),
+                "email_otp": self.email_enabled,
                 "bill_without_gst": self.bill_without_gst, "otp_required": self.otp_required,
                 "invoice_number_scheme": self.invoice_number_scheme}
 

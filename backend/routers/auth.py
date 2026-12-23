@@ -1,4 +1,5 @@
-"""Sign up, log in (phone + password, or Google for owners), current user, change password.
+"""Sign up, log in (phone + password, or Google for owners), current user, change password, and an owner's forgotten
+password: they save an email address (confirmed with an OTP), and an OTP sent there sets a new password.
 
 Limits against guessing and scripts (ratelimit.py; 429 with Retry-After): per IP on sign-up, login and Google
 sign-in, per phone number on login (bursts) and per login on password changes. Wrong passwords make that phone
@@ -7,15 +8,17 @@ go to the audit log.
 
 The account routes (routers/account.py, DELETE /api/account) are served through this module's `router`.
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 import audit
 import auth
+import email_otp
 import ratelimit
 from common import new_id, normalize_in_phone, now_iso
 from db import get_db, in_transaction
+from errors import AppError
 from routers import account, notifications
 from settings import get_settings
 
@@ -24,6 +27,8 @@ LOGIN_PHONE_RATE = "10/minute"  # bursts on one number; the growing wait in auth
 REGISTER_IP_RATE = "10/hour"
 GOOGLE_IP_RATE = "30/minute"
 PASSWORD_RATE = "10/hour"  # per login: guesses of the current password
+EMAIL_RATE = "5/hour"  # OTP emails, per login (confirming an address) and per phone number (forgotten password)
+RESET_IP_RATE = "30/hour"  # asking for a reset OTP; the same again for using one
 
 routes = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -47,6 +52,25 @@ class GoogleIn(BaseModel):
 class PasswordIn(BaseModel):
     current_password: str = Field("", max_length=128)
     new_password: str = Field(min_length=1, max_length=128)  # owners need 8+, employees 6+, checked below
+
+
+class EmailIn(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field("", max_length=128)
+
+
+class EmailConfirmIn(BaseModel):
+    otp: str = Field(max_length=10)
+
+
+class ForgotIn(BaseModel):
+    phone: str
+
+
+class ResetIn(BaseModel):
+    phone: str
+    otp: str = Field(max_length=10)
+    new_password: str = Field(min_length=1, max_length=128)
 
 
 def _check_phone_otp(phone: str, otp: str | None):
@@ -190,9 +214,94 @@ async def change_password(body: PasswordIn, user: dict = Depends(auth.current_us
     auth.forget_user(user["id"])
     await notifications.forget_phones(db, user["id"])  # this phone signs up again (the app does that after this)
     await auth.clear_login_failures(db, user.get("phone"))
+    await email_otp.forget(db, user["id"])
     await audit.log(db, user, "auth.password_changed", {"type": "user", "id": user["id"]})
     user = {**user, "token_version": tv, "password_hash": "set"}
     return await _session(db, user)
+
+
+# ---- an owner's email address, and a forgotten password ------------------------------------------------------
+
+def _email_ready():
+    if not email_otp.enabled():
+        raise HTTPException(503, "Email is not available yet. Please contact support.")
+
+
+@routes.post("/email")
+async def add_email(body: EmailIn, user: dict = Depends(auth.require("owner"))):
+    """Send an OTP to the address the owner wants to use. The password is asked for because this address can later
+    open the shop: a phone left unlocked is not enough."""
+    _email_ready()
+    email = email_otp.normalize_email(body.email)
+    if not email:
+        raise HTTPException(400, "Please enter a valid email address.")
+    await ratelimit.consume(f"password:{user['id']}", PASSWORD_RATE)
+    if user.get("password_hash") and not await auth.check_password_async(body.password, user["password_hash"]):
+        raise AppError(400, "The current password is incorrect.", code="wrong_password")  # not 401: the app would log out
+    await ratelimit.consume(f"email-otp:{user['id']}", EMAIL_RATE)
+    if not await email_otp.send(get_db(), email_otp.CONFIRM, user, email):
+        raise HTTPException(503, "The email could not be sent. Please try again later.")
+    return {"sent_to": email, "minutes": email_otp.CODE_MINUTES}
+
+
+@routes.post("/email/confirm")
+async def confirm_email(body: EmailConfirmIn, user: dict = Depends(auth.require("owner"))):
+    db = get_db()
+    email = await email_otp.use(db, email_otp.CONFIRM, user["id"], body.otp)
+    await db.users.update_one({"id": user["id"]}, {"$set": {"email": email}})
+    auth.forget_user(user["id"])
+    await email_otp.forget(db, user["id"])  # a reset OTP sent to the old address
+    await audit.log(db, user, "auth.email_changed" if user.get("email") else "auth.email_added",
+                    {"type": "user", "id": user["id"]})
+    return await me({**user, "email": email})
+
+
+async def _owner_by_phone(db, phone: str) -> dict | None:
+    return await db.users.find_one({"phone": phone, "role": "owner", "active": {"$ne": False}}, {"_id": 0})
+
+
+async def _send_reset(phone: str):
+    db = get_db()
+    user = await _owner_by_phone(db, phone)
+    if user and user.get("email"):
+        await email_otp.send(db, email_otp.RESET, user, user["email"])
+        await audit.log(db, None, "auth.reset_requested", {"type": "user", "id": user["id"]},
+                        business_id=user["business_id"])
+
+
+@routes.post("/forgot", dependencies=[Depends(ratelimit.hit(ratelimit.by_ip, RESET_IP_RATE, scope="forgot-ip"))])
+async def forgot_password(body: ForgotIn, background: BackgroundTasks):
+    """Mail an OTP to the owner with this number. The answer, and the time it takes, is the same for every number:
+    looking up the login and sending happen after it."""
+    _email_ready()
+    phone = normalize_in_phone(body.phone)
+    if not phone:
+        raise HTTPException(400, "Please enter a valid 10-digit mobile number.")
+    await ratelimit.consume(f"forgot-phone:{phone}", EMAIL_RATE)
+    background.add_task(_send_reset, phone)
+    return {"status": "ok", "minutes": email_otp.CODE_MINUTES}
+
+
+@routes.post("/reset", dependencies=[Depends(ratelimit.hit(ratelimit.by_ip, RESET_IP_RATE, scope="reset-ip"))])
+async def reset_password(body: ResetIn):
+    """A new password with the OTP. Logs out every phone using this login, and logs this one in."""
+    if len(body.new_password) < auth.MIN_OWNER_PASSWORD:
+        raise HTTPException(400, "Please use at least 8 characters.")
+    db = get_db()
+    phone = normalize_in_phone(body.phone)
+    user = await _owner_by_phone(db, phone) if phone else None
+    if not user:
+        raise email_otp.wrong_code()
+    await email_otp.use(db, email_otp.RESET, user["id"], body.otp)
+    tv = user.get("token_version", 0) + 1
+    await db.users.update_one({"id": user["id"]}, {"$set": {
+        "password_hash": await auth.hash_password_async(body.new_password), "token_version": tv}})
+    auth.forget_user(user["id"])
+    await notifications.forget_phones(db, user["id"])
+    await auth.clear_login_failures(db, phone)
+    await email_otp.forget(db, user["id"])
+    await audit.log(db, user, "auth.password_reset", {"type": "user", "id": user["id"]}, {"via": "email"})
+    return await _logged_in(db, {**user, "token_version": tv, "password_hash": "set"}, "reset")
 
 
 # server.py includes `router`: the /api/auth routes above and the /api/account routes.

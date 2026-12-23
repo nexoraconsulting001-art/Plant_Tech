@@ -1,5 +1,5 @@
 // Shop details printed on every bill: name, logo, address, phone, GST. Also the shop's UPI IDs for the pay QR
-// (one is the default) and whether bills open in WhatsApp by themselves.
+// (one is the default), the owner's own email address (for a forgotten password; it opens its own screen) and whether bills open in WhatsApp by themselves.
 import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -8,11 +8,12 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useTranslation } from "react-i18next";
 
 import { apiGet, apiPut, uploadImage } from "@/src/api";
+import { useEmailOtp } from "@/src/app-config";
 import { useAuth } from "@/src/auth";
 import { newUpiKey } from "@/src/business";
 import { useToast } from "@/src/components/toast";
 import { UpiEditor } from "@/src/components/upi-editor";
-import { BottomBar, Button, Field, Header, LoadingView, PhoneField, Screen, T, Thumb, Toggle } from "@/src/components/ui";
+import { BottomBar, Button, Field, Header, Icon, LoadingView, PhoneField, Row, Screen, T, Thumb, Toggle } from "@/src/components/ui";
 import { normalizePhone } from "@/src/format";
 import { pickFromGallery } from "@/src/hooks/useImageCapture";
 import { colors, radius, spacing } from "@/src/theme";
@@ -32,7 +33,8 @@ function ShopForm({ initial }: { initial: Business }) {
   const router = useRouter();
   const toast = useToast();
   const qc = useQueryClient();
-  const { refresh } = useAuth();
+  const { user, refresh } = useAuth();
+  const emailOtp = useEmailOtp();
   const [b, setB] = useState<Business>(initial);
   const [phone, setPhone] = useState(normalizePhone(initial.phone || "") ?? "");
   const [profit, setProfit] = useState(String(initial.profit_percent ?? 60));
@@ -89,6 +91,10 @@ function ShopForm({ initial }: { initial: Business }) {
         <Field label={t("Shop name (printed on every bill)")} value={b.name} onChangeText={(name) => set({ name })} autoCapitalize="words" testID="shop-name" />
         <Field label={t("Shop address")} value={b.address} onChangeText={(address) => set({ address })} multiline />
         <PhoneField label={t("Shop phone")} value={phone} onChangeText={setPhone} error={phoneBad && phone.length === 10 ? t("Enter a 10-digit mobile number") : undefined} />
+        {emailOtp && (
+          <Row title={t("Your email")} subtitle={user?.email || t("Add it to reset a forgotten password")} chevron testID="shop-email"
+            left={<Icon name="email-outline" size={26} color={colors.green} />} onPress={() => router.push("/more/email")} />
+        )}
         <UpiEditor list={upis.list} defaultId={upis.def} onChange={(list, def) => setUpis({ list, def })} />
         <View style={{ padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.page }}>
           <Toggle title={t("Send bill on WhatsApp")} value={whatsapp} onChange={setWhatsapp} testID="shop-whatsapp"
