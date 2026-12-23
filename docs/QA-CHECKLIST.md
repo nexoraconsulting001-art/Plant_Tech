@@ -173,8 +173,8 @@ Owner A adds employee W (Employees → Manage → Add employee). Test with W log
 | G.13 | New item → "This bill only" ₹50 × 2 | Line shows "not from stock"; stock unchanged after paying | 1 | | |
 | G.14 | Toggle on a 5-inch phone / narrow browser | "Add to products" / "This bill only" fit inside their buttons | 1 | | |
 | G.15 | Cart: remove a line, change quantities | Total updates right away | 1 | | |
-| G.16 | Discount bigger than the total (₹5000 on ₹500) | Total becomes ₹0, never negative | 1 | | |
-| G.17 | Discount `12.5` | Accepted; total shows paise | 3 | | |
+| G.16 | Item discount of ₹50 on 10 × ₹30, then change the quantity to 1 | ₹250 first; then the discount is removed with a note and the item is ₹30 | 1 | | |
+| G.17 | Order discount `12.5` % on ₹333 | − ₹41.63; total ₹291.37; 101 can't be typed | 2 | | |
 | G.18 | Add items, force-close the app, reopen | Order still there | 1 | | |
 | G.19 | Item in cart, owner changes its price on another phone, then pay | (Known limit 3) note which price the bill used | 2 | | |
 | G.20 | Item in cart, owner deletes that product, then pay | Clear error "no longer in your products"; no bill; nothing taken from stock | 1 | | |
@@ -200,7 +200,7 @@ Owner A adds employee W (Employees → Manage → Add employee). Test with W log
 | H.9 | Make the bill | The customer's saved order is gone (picking them again starts empty); the customer's page lists the bill | 1 | | |
 | H.10 | Non-GST shop | No GST lines anywhere on screen or bill | 1 | | |
 | H.11 | GST shop, Pot ₹118 @18% | "Includes GST 18% ₹18.00"; total ₹118 | 1 | | |
-| H.12 | GST shop: 2 × Money Plant ₹199 (0%) + Pot ₹118 (18%), discount ₹50 | Total ₹466; "Includes GST 18% ₹16.26" | 1 | | |
+| H.12 | GST shop: 2 × Money Plant ₹199 (0%) + Pot ₹118 (18%), order from an older app with discount ₹50 | Total ₹466; "Includes GST 18% ₹16.26" | 1 | | |
 | H.13 | Category GST changed after a sale | Old bill keeps the old %; new bills use the new % | 1 | | |
 | H.14 | Bill numbers | Go up by one per bill: INV-0001, 0002…; a second shop starts its own INV-0001 | 1 | | |
 | H.15 | Bill numbers with two phones billing at the same moment | No two bills share a number | 1 | | |

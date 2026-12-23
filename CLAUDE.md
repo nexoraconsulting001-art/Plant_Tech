@@ -57,5 +57,5 @@ has no SSH access to the VM.
   `pip install --require-hashes --no-deps -r requirements-dev.lock`, `ruff check .` and
   `MONGO_URL='mongodb://127.0.0.1:27017/?replicaSet=rs0' python -m pytest -q` (465 tests on 8 Nov 2026).
 - **App** (`frontend/`): `npx tsc --noEmit`, `npx eslint app src` (0 errors), `npm run i18n:check`, and
-  `node --test --experimental-transform-types tests/sync-policy.test.mjs tests/cart-sync.test.mjs scripts/test-paging.mjs`.
+  `node --test --experimental-transform-types tests/sync-policy.test.mjs tests/cart-sync.test.mjs tests/discount.test.mjs scripts/test-paging.mjs`.
   The package manager is yarn 1 (`npx yarn@1.22.22 add …`).

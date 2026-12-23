@@ -83,6 +83,7 @@ class LineIn(BaseModel):
     quantity: float = Field(gt=0, le=MAX_QTY, allow_inf_nan=False)
     price: float = Field(ge=0, le=MAX_PRICE, allow_inf_nan=False)
     unit: str | None = Field(None, max_length=12)  # loose items only; a product's own unit is used for the rest
+    discount: float = Field(0, ge=0, le=MAX_DISCOUNT, allow_inf_nan=False)  # rupees off the whole line (not each)
 
 
 class InvoiceIn(BaseModel):
@@ -90,7 +91,8 @@ class InvoiceIn(BaseModel):
     customer_id: str | None = Field(None, max_length=64)  # a saved customer; or give the phone (+ name for a new one)
     customer_name: str = Field("", max_length=80)
     customer_phone: str = Field("", max_length=20)
-    discount: float = Field(0, ge=0, le=MAX_DISCOUNT, allow_inf_nan=False)
+    discount: float = Field(0, ge=0, le=MAX_DISCOUNT, allow_inf_nan=False)  # the order's, in rupees (apps before %)
+    discount_percent: float | None = Field(None, ge=0, le=100, allow_inf_nan=False)  # the order's, in %: then `discount` is ignored
     payment_method: Literal["Cash", "UPI", "Card", "Credit"] = "Cash"
     paid_amount: float | None = Field(None, ge=0, le=MAX_DISCOUNT, allow_inf_nan=False)  # part payment; None = in full
     gst_removed: bool = False  # owner only: same total, no GST on this bill (BILL_WITHOUT_GST, decision D6)
@@ -102,23 +104,38 @@ IdempotencyKey = idempotency.IdempotencyKey  # optional header (see idempotency.
 KEY_KEEP_DAYS = idempotency.KEEP_DAYS  # how long a key is remembered (TTL index on idempotency_keys.created_at, 0103)
 
 
-def price_lines(lines: list[dict], discount: float, *, inter_state: bool = False) -> dict:
-    """Prices include GST. gst.split spreads any discount over the lines and splits each line's value into taxable
+def check_line_discounts(lines: list):
+    """An item's discount must be less than the item's value (a free item is a price of 0)."""
+    for l in lines:
+        if l.discount and not gst.line_value(l.model_dump()):
+            raise AppError(400, "The discount on {{name}} must be less than {{amount}}.", "line_discount_too_big",
+                           name=l.name, amount=invoice_html.inr(money(l.price * l.quantity)))
+
+
+def price_lines(lines: list[dict], discount: float, *, percent: float | None = None, inter_state: bool = False) -> dict:
+    """Each line's own discount (`discount`, rupees off the line) comes off first: `amount` and `subtotal` are after it,
+    and `items_discount` is their sum. Then the order's: `percent` of the subtotal, or `discount` in rupees (apps and
+    bills before percentages). `discount` on the bill is always the order's in rupees; subtotal - discount = total.
+
+    Prices include GST. gst.split spreads any discount over the lines and splits each line's value into taxable
     value + tax (CGST + SGST, or IGST to another state; Decimal, half up), and the bill saves exactly that: each
-    line's `net` (after the discount) and `tax`, plus `cgst`/`sgst`/`igst` on taxed lines, and the per-rate GST
+    line's `net` (after both discounts) and `tax`, plus `cgst`/`sgst`/`igst` on taxed lines, and the per-rate GST
     breakup as their sums. The printed bill, the app, the exports and GSTR-1 read these (gst.saved_split)."""
-    subtotal = sum(l["price"] * l["quantity"] for l in lines)
-    discount = min(discount, subtotal)
+    subtotal = sum(l["price"] * l["quantity"] - (l.get("discount") or 0) for l in lines)
+    discount = gst.percent_of(money(subtotal), percent) if percent else min(discount, subtotal)
     grand_total = money(subtotal - discount)
     split = gst.split(lines, discount, total=grand_total, inter_state=inter_state)
     for l, t in zip(lines, split.lines):
-        l["amount"] = money(l["price"] * l["quantity"])
+        l["amount"] = money(l["price"] * l["quantity"] - (l.get("discount") or 0))
         l["net"], l["tax"] = float(t.value), float(t.tax)
         if t.taxed:
             l["cgst"], l["sgst"], l["igst"] = float(t.cgst), float(t.sgst), float(t.igst)
     breakup = [{"rate": gst.number(r["rate"]), "taxable": float(r["taxable"]), "tax": float(r["tax"])}
                for r in split.by_rate if r["rate"] > 0]
+    items_discount = money(sum(l.get("discount") or 0 for l in lines))
     return {"subtotal": money(subtotal), "discount": money(discount), "grand_total": grand_total,
+            **({"items_discount": items_discount} if items_discount else {}),
+            **({"discount_percent": percent} if percent else {}),
             "gst_breakup": breakup, "gst_total": float(split.tax), "inter_state": inter_state}
 
 
@@ -172,6 +189,7 @@ class _Bill:
 
 
 async def _prepare(db, user: dict, body: InvoiceIn) -> _Bill:
+    check_line_discounts(body.items)
     bid = user["business_id"]
     cats, gst_registered = await context(db, bid)
     ids = list({l.product_id for l in body.items if l.product_id})
@@ -312,6 +330,8 @@ def _lines(body: InvoiceIn, bill: _Bill, short: dict[str, float]) -> list[dict]:
         if p:  # HSN and the exempt flag as on the day, like the rate (gst.py; printed and in GSTR-1)
             line["hsn"] = gst.line_hsn(p, cat)
             line["exempt"] = bool((cat or {}).get("tax_exempt")) and not line["gst_percent"]
+        if l.discount:
+            line["discount"] = money(l.discount)
         if p and money(l.price) != money(p.get("selling_price", 0)):
             line["list_price"] = p.get("selling_price", 0)  # sold at a different price than the shop price
         lines.append(line)
@@ -338,7 +358,7 @@ async def _save(db, session, user: dict, body: InvoiceIn, bill: _Bill, short: di
                 **extra) -> dict:
     """Write the bill (and its new customer, if any) and add it to the customer's totals."""
     lines = _lines(body, bill, short)
-    totals = price_lines(lines, body.discount)  # same state: bills carry no place of supply yet (gst.is_inter_state)
+    totals = price_lines(lines, body.discount, percent=body.discount_percent)  # same state: bills carry no place of supply yet (gst.is_inter_state)
     customer = await _customer_for(db, session, bill)
     customer_id, customer_name, phone = customer["id"], customer["name"], customer.get("phone", "")
     bid = user["business_id"]
@@ -388,8 +408,13 @@ async def _take_back_credit(db, session, user: dict, inv: dict, kind: str):
 def _fingerprint(body: InvoiceIn) -> str:
     """What the bill is: its lines, customer, discount, payment method and GST choice. Not allow_short or upi_id:
     "Bill anyway" resends the same order with allow_short, and that must still find the bill."""
-    return idempotency.fingerprint(body, {"items", "customer_id", "customer_name", "customer_phone", "discount",
-                                          "payment_method", "paid_amount", "gst_removed"})
+    fields = {"items", "customer_id", "customer_name", "customer_phone", "discount", "payment_method", "paid_amount",
+              "gst_removed"}
+    if body.discount_percent:
+        fields.add("discount_percent")
+    # without item discounts the hash is as before them, so a retry sent across that update still finds its bill
+    plain = not any(l.discount for l in body.items)
+    return idempotency.fingerprint(body, fields, {"items": {"__all__": {"discount"}}} if plain else None)
 
 
 def _keyed(db, user: dict, key: str | None, route: str, invoice_id: str, fingerprint: str, work):

@@ -19,8 +19,9 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 import auth
+import gst
 import invoice_html
-from common import IST, now_ist
+from common import IST, money, now_ist
 from db import get_db
 from fast_json import respond
 from units import unit_of
@@ -45,12 +46,14 @@ class CartLine(BaseModel):
     image_path: str | None = Field(None, max_length=300)
     stock: float | None = Field(None, allow_inf_nan=False)
     unit: str | None = Field(None, max_length=12)  # the product's unit when it was added (none = pieces)
+    discount: float = Field(0, ge=0, le=MAX_PRICE * 100, allow_inf_nan=False)  # rupees off the whole line
 
 
 class CartIn(BaseModel):
     customer_id: str = Field(min_length=1, max_length=64)
     items: list[CartLine] = Field(default_factory=list, max_length=200)
-    discount: float = Field(0, ge=0, le=MAX_PRICE * 100, allow_inf_nan=False)
+    discount: float = Field(0, ge=0, le=MAX_PRICE * 100, allow_inf_nan=False)  # the order's, in rupees
+    discount_percent: float | None = Field(None, ge=0, le=100, allow_inf_nan=False)  # the order's, in %: used before `discount`
     gst_removed: bool = False
 
 
@@ -95,7 +98,8 @@ async def get_cart(customer_id: str = Query(min_length=1, max_length=64), user: 
     items = c.get("items", [])
     units = await _product_units(db, user["business_id"], [i.get("product_id") or "" for i in items])
     items = [{**i, "unit": units[i["product_id"]]} if i.get("product_id") in units else i for i in items]
-    return respond({"items": items, "discount": c.get("discount", 0), "gst_removed": c.get("gst_removed", False),
+    return respond({"items": items, "discount": c.get("discount", 0), "discount_percent": c.get("discount_percent"),
+                    "gst_removed": c.get("gst_removed", False),
                     "updated_at": updated.isoformat()})
 
 
@@ -103,7 +107,7 @@ async def get_cart(customer_id: str = Query(min_length=1, max_length=64), user: 
 async def today_drafts(user: dict = Depends(auth.require("sell"))):
     """The shop's orders saved since midnight in India and not billed or discarded, newest first: the customer
     (as customers/find gives it, so the app opens the order the usual way), how many lines, the total before GST
-    changes (lines at their order price, less the discount) and who saved it last. Erased customers are left out."""
+    changes (lines at their order price, less the discounts) and who saved it last. Erased customers are left out."""
     midnight = now_ist().replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
     return respond(await _listed(get_db(), user["business_id"], {"saved_at": {"$gte": midnight}}, TODAY_MAX))
 
@@ -115,10 +119,17 @@ async def open_quotes(user: dict = Depends(auth.require("sell"))):
     return respond(await _listed(get_db(), user["business_id"], {"saved_at": {"$gte": since}}, OPEN_MAX))
 
 
+def _line_total(i: dict) -> float:
+    """A saved line's amount. A discount as big as the line (still being typed) doesn't count, as in the app."""
+    gross = float(i.get("price") or 0) * float(i.get("quantity") or 0)
+    off = float(i.get("discount") or 0)
+    return gross - off if off < round(gross, 2) else gross
+
+
 async def _listed(db, bid: str, when: dict, limit: int) -> list[dict]:
     carts = await (db.carts.find({"business_id": bid, **when},
-                                 {"_id": 0, "customer_id": 1, "items": 1, "discount": 1, "updated_at": 1,
-                                  "updated_by": 1})
+                                 {"_id": 0, "customer_id": 1, "items": 1, "discount": 1, "discount_percent": 1,
+                                  "updated_at": 1, "updated_by": 1})
                    .sort("saved_at", -1).limit(limit).to_list(limit))
     ids = [c["customer_id"] for c in carts]
     customers = {c["id"]: c for c in await db.customers.find(
@@ -129,8 +140,9 @@ async def _listed(db, bid: str, when: dict, limit: int) -> list[dict]:
         items = c.get("items") or []
         if not customer or not items:
             continue
-        gross = sum(float(i.get("price") or 0) * float(i.get("quantity") or 0) for i in items)
-        out.append({"customer": customer, "lines": len(items), "total": round(max(0.0, gross - float(c.get("discount") or 0)), 2),
+        gross = sum(_line_total(i) for i in items)
+        off = gst.percent_of(gross, c["discount_percent"]) if c.get("discount_percent") else float(c.get("discount") or 0)
+        out.append({"customer": customer, "lines": len(items), "total": round(max(0.0, gross - off), 2),
                     "updated_at": _when(c["updated_at"]).isoformat(),
                     "updated_by": (c.get("updated_by") or {}).get("name", "")})
     return out
@@ -147,6 +159,7 @@ async def quote_page(body: CartIn, user: dict = Depends(auth.require("sell"))):
     bid = user["business_id"]
     if not body.items:
         raise HTTPException(400, "This quote is empty.")
+    sales.check_line_discounts(body.items)
     customer = await db.customers.find_one({"business_id": bid, "id": body.customer_id}, {"_id": 0})
     if not customer:
         raise HTTPException(400, "Customer not found.")
@@ -163,9 +176,10 @@ async def quote_page(body: CartIn, user: dict = Depends(auth.require("sell"))):
         cat = cats.get(p.get("category_id")) if p else None
         rate = (cat or {}).get("gst_percent", 0) if gst_registered and not c.get("gst_removed") else 0
         lines.append({"product_id": p["id"] if p else None, "name": i["name"], "quantity": i["quantity"],
-                      "unit": unit_of(p.get("unit")) if p else unit_of(i.get("unit")), "price": i["price"], "gst_percent": rate})
+                      "unit": unit_of(p.get("unit")) if p else unit_of(i.get("unit")), "price": i["price"], "gst_percent": rate,
+                      **({"discount": money(i["discount"])} if i["discount"] else {})})
     updated = _when(c["updated_at"])
-    quote = {"items": lines, **sales.price_lines(lines, float(c.get("discount") or 0)),
+    quote = {"items": lines, **sales.price_lines(lines, body.discount, percent=body.discount_percent),
              "invoice_number": f"Q-{updated.astimezone(IST):%d%m}-{customer.get('phone', '')[-4:]}", "created_at": updated.isoformat(),
              "customer_name": customer.get("name", ""), "customer_phone": customer.get("phone", ""),
              "customer_address": customer.get("address", ""), "gst_removed": bool(c.get("gst_removed"))}
@@ -185,10 +199,11 @@ async def save_cart(body: CartIn, user: dict = Depends(auth.require("sell"))):
         i.unit = units.get(i.product_id) or unit_of(i.unit)  # a deleted product keeps what the app sent
     now = datetime.now(timezone.utc)
     doc = {"business_id": user["business_id"], "customer_id": body.customer_id,
-           "items": [i.model_dump() for i in body.items], "discount": body.discount, "gst_removed": body.gst_removed,
+           "items": [i.model_dump() for i in body.items], "discount": body.discount,
+           "discount_percent": body.discount_percent, "gst_removed": body.gst_removed,
            "updated_at": now.isoformat(), "saved_at": now, "updated_by": {"id": user["id"], "name": user.get("name", "")}}
     await db.carts.replace_one({"business_id": user["business_id"], "customer_id": body.customer_id}, doc, upsert=True)
-    return respond({"items": doc["items"], "discount": body.discount, "gst_removed": body.gst_removed,
+    return respond({"items": doc["items"], "discount": body.discount, "discount_percent": body.discount_percent, "gst_removed": body.gst_removed,
                     "updated_at": now.isoformat()})
 
 

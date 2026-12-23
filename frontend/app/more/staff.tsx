@@ -18,7 +18,7 @@ import type { Worker } from "@/src/types";
 
 type Person = {
   id: string; name: string; role: "owner" | "employee"; active: boolean; orders: number; sales: number; items: number;
-  avg_bill: number; discount: number; customers: number; first_at: string | null; last_at: string | null; share: number;
+  avg_bill: number; discount: number; items_discount?: number; customers: number; first_at: string | null; last_at: string | null; share: number;
   price_changes: { lines: number; less: number };
 };
 type Report = { start: string; end: string; sales: number; orders: number; people: Person[] };
@@ -103,11 +103,12 @@ function PersonCard({ x, day, onPress }: { x: Person; day: boolean; onPress: () 
       {!idle && day && x.first_at && (
         <T v="small">{t("First bill {{first}} · last {{last}}", { first: formatTime(x.first_at), last: formatTime(x.last_at) })}</T>
       )}
-      {(x.price_changes.lines > 0 || x.discount > 0) && (
+      {(x.price_changes.lines > 0 || x.discount > 0 || !!x.items_discount) && (
         <T v="small" color={colors.amberInk}>
           {[x.price_changes.lines > 0 && (x.price_changes.less >= 0
               ? t("Price changed on {{lines}} · {{amount}} below shop price", { lines: plural(x.price_changes.lines, "1 line", "{{n}} lines"), amount: formatCurrency(x.price_changes.less) })
               : t("Price changed on {{lines}} · {{amount}} above shop price", { lines: plural(x.price_changes.lines, "1 line", "{{n}} lines"), amount: formatCurrency(-x.price_changes.less) })),
+            !!x.items_discount && t("item discounts {{amount}}", { amount: formatCurrency(x.items_discount) }),
             x.discount > 0 && t("discount {{amount}}", { amount: formatCurrency(x.discount) })].filter(Boolean).join(" · ")}
         </T>
       )}

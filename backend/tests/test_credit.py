@@ -213,7 +213,7 @@ def test_exports_show_paid_now_on_credit_and_payments(shop):
     assert _pay(shop, shop.meena, 120, "UPI", note="part").status_code == 200
     r = shop.get("/api/reports/sales/export", params={"range": "day", "format": "csv"})
     rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
-    assert rows[0][-2:] == ["Paid now", "On credit"] and rows[1][-2:] == ["200.0", "270.0"]
+    assert rows[0][12:14] == ["Paid now", "On credit"] and rows[1][12:14] == ["200.0", "270.0"]
     r = shop.get("/api/reports/sales/export", params={"range": "day"})
     z = zipfile.ZipFile(io.BytesIO(r.content))
     assert 'name="Payments"' in z.read("xl/workbook.xml").decode()

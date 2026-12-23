@@ -31,12 +31,14 @@ export type InvoiceLine = {
   unit?: Unit; // none on bills made before units existed
   list_price?: number; // the shop price, kept when this bill gave a different price
   short_qty?: number; // how much of this line was not in stock (the owner billed it anyway)
+  discount?: number; // rupees off the whole line (none without one); amount is after it
   amount: number; net: number; tax: number;
 };
 
 export type Invoice = {
   id: string; invoice_number: string; items: InvoiceLine[];
-  subtotal: number; discount: number; grand_total: number;
+  subtotal: number; discount: number; grand_total: number; // discount = the order's, in rupees
+  discount_percent?: number; items_discount?: number; // none without them, and on bills made before them
   gst_breakup: { rate: number; taxable: number; tax: number }[]; gst_total: number;
   payment_method: "Cash" | "UPI" | "Card" | "Credit"; customer_id: string | null; customer_name: string; customer_phone: string;
   paid_amount?: number; credit_amount?: number; // part or all on credit (none when paid in full)

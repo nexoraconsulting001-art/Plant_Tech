@@ -229,7 +229,7 @@ jobs:
         run: npm run i18n:check
       - name: Unit tests (order save rules, the order outbox and API tries, paged lists)
         # Node 22 runs the .ts modules they import only with this flag (transform: api.ts has parameter properties)
-        run: node --test --experimental-transform-types tests/sync-policy.test.mjs tests/cart-sync.test.mjs scripts/test-paging.mjs
+        run: node --test --experimental-transform-types tests/sync-policy.test.mjs tests/cart-sync.test.mjs tests/discount.test.mjs scripts/test-paging.mjs
       - name: expo-doctor
         # Blocking since 14 Dec 2026 (package.json brought to Expo's current patch versions). When Expo publishes new
         # patch versions this fails: run `npx expo install --check` in frontend/, update, and send it through QA.

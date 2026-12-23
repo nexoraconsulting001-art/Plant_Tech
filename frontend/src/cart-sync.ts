@@ -15,6 +15,7 @@ import { onlineManager } from "@tanstack/react-query";
 
 import { ApiError, apiDelete, apiGet, apiPut } from "@/src/api";
 import type { CartItem, Correction, OrderCustomer } from "@/src/cart-context";
+import { orderTotals } from "@/src/discount";
 import { SAVE_AFTER_MS, backoffMs, linesMissing, retryable } from "@/src/sync-policy";
 import { storage } from "@/src/utils/storage";
 
@@ -23,13 +24,15 @@ import { storage } from "@/src/utils/storage";
 // order meanwhile (a save landing after the bill would bring back a saved order that was already billed).
 // loaded: the customer's saved order was read (or there was none); false = opened offline, merged when sent.
 export type Order = {
-  uid: string | null; customer: OrderCustomer | null; items: CartItem[]; discount: number; gstRemoved: boolean;
+  uid: string | null; customer: OrderCustomer | null; items: CartItem[]; discount: number; discountPercent?: number | null; gstRemoved: boolean;
   correcting: Correction | null; billKey: string | null; inDoubt: boolean; loaded: boolean;
 };
 
 export const cartBody = (o: Order) => ({
-  customer_id: o.customer!.id, discount: o.discount, gst_removed: o.gstRemoved,
-  items: o.items.map((i) => ({ ...i, list_price: i.list_price ?? null, gst_percent: i.gst_percent ?? 0, image_path: i.image_path ?? null, stock: i.stock ?? null,
+  // `discount` is always in rupees: an older app that opens this order reads that and knows no percentage
+  customer_id: o.customer!.id, discount: orderTotals(o.items, o.discount, o.discountPercent).discount,
+  discount_percent: o.discountPercent ?? null, gst_removed: o.gstRemoved,
+  items: o.items.map(({ discount_was, ...i }) => ({ ...i, discount: i.discount ?? 0, list_price: i.list_price ?? null, gst_percent: i.gst_percent ?? 0, image_path: i.image_path ?? null, stock: i.stock ?? null,
     unit: i.unit ?? null })),
 });
 type Body = ReturnType<typeof cartBody>;
@@ -233,7 +236,9 @@ export class CartSync {
       const s = await apiGet(q);
       const extra = linesMissing(p.body.items, s?.items ?? []);
       // merged once: a retry of this same entry sends it as it is now
-      p.body = { ...p.body, items: [...p.body.items, ...extra], discount: p.body.discount || s?.discount || 0 };
+      const own = p.body.discount_percent || p.body.discount;
+      p.body = { ...p.body, items: [...p.body.items, ...extra], discount: own ? p.body.discount : s?.discount ?? 0,
+        discount_percent: own ? p.body.discount_percent ?? null : s?.discount_percent ?? null };
       p.merge = false;
       this.onMerged?.(cid, extra);
     }

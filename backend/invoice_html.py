@@ -148,16 +148,23 @@ def render(inv: dict, biz: dict, *, public: bool = True, logo_src: str | None = 
         qty = it["quantity"]
         qty_s = " ".join(x for x in (qty_text(qty), short(it.get("unit"))) if x)
         note = _tax_note(line, shop_scheme) if gst_doc else ""
+        gross, off = it["price"] * qty, it.get("discount") or 0
+        less = f'<div class="tx">Discount −{inr(off)}</div>' if off else ""
+        was = f'<div class="tx"><s>{inr(gross)}</s></div>' if off else ""
         rows.append(
-            f'<tr class="{"z" if i % 2 == 0 else ""}"><td>{e(it["name"])}{f"<div class=tx>{note}</div>" if note else ""}</td>'
-            f'<td class="c">{qty_s}</td><td class="r">{inr(it["price"])}</td><td class="r b">{inr(it["price"] * qty)}</td></tr>')
+            f'<tr class="{"z" if i % 2 == 0 else ""}"><td>{e(it["name"])}{f"<div class=tx>{note}</div>" if note else ""}{less}</td>'
+            f'<td class="c">{qty_s}</td><td class="r">{inr(it["price"])}</td><td class="r b">{was}{inr(gross - off)}</td></tr>')
     totals = []
     if inv.get("discount"):
         totals.append(f'<div class="t"><span>Subtotal</span><span>{inr(inv["subtotal"])}</span></div>')
-        totals.append(f'<div class="t"><span>Discount</span><span>−{inr(inv["discount"])}</span></div>')
+        percent = f' {pct(inv["discount_percent"])}%' if inv.get("discount_percent") else ""
+        totals.append(f'<div class="t"><span>Discount{percent}</span><span>−{inr(inv["discount"])}</span></div>')
     for g in split.by_rate:
         if g["rate"]:
             totals.append(f'<div class="t m"><span>Includes GST {pct(g["rate"])}%</span><span>{inr(g["tax"])}</span></div>')
+    saved_amount = (inv.get("discount") or 0) + (inv.get("items_discount") or 0)
+    you_saved = (f'<div class="t"><b>You saved {inr(saved_amount)}</b></div>'
+                 if inv.get("items_discount") or inv.get("discount_percent") else "")
     shop_line = " · ".join(x for x in (e(biz.get("address")), e(biz.get("phone"))) if x)
     gstin = ""
     if biz.get("gst_registered") and biz.get("gstin"):
@@ -273,6 +280,6 @@ tr.z td {{ background: #F5F8F5; }}
 <tbody>{"".join(rows)}</tbody></table>{tax_table}
 <div class="tot">{"".join(totals)}
 <div class="grand"><span>Total</span><span>{inr(inv.get("grand_total", 0))}</span></div>
-<div class="words">{amount_in_words(inv.get("grand_total", 0))}</div>{paid_to}
+{you_saved}<div class="words">{amount_in_words(inv.get("grand_total", 0))}</div>{paid_to}
 <div class="foot">{status}<span class="m">{footer}</span></div>{sign}
 </div></article>{button}<div class="brand">Made with Hara Hisaab · हरा हिसाब</div></div></body></html>"""

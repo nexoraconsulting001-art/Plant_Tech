@@ -985,5 +985,16 @@
   "WhatsApp Business": "WhatsApp Business",
   "Ask each time": "हर बार पूछें",
   "Open in": "किसमें खोलें",
-  "Which WhatsApp should open?": "कौन-सा WhatsApp खुले?"
+  "Which WhatsApp should open?": "कौन-सा WhatsApp खुले?",
+  "Discount on the order": "पूरे ऑर्डर पर छूट",
+  "Discount on the order, in percent": "पूरे ऑर्डर पर छूट, प्रतिशत में",
+  "This order already has {{amount}} off. A percentage replaces it.": "इस ऑर्डर पर पहले से {{amount}} की छूट है। प्रतिशत डालने पर वह बदल जाएगी।",
+  "Discount {{amount}} in all": "कुल छूट {{amount}}",
+  "off this item's total": "इस सामान के कुल दाम पर",
+  "Discount on {{name}}, in rupees": "{{name}} पर छूट, रुपये में",
+  "The discount must be less than {{amount}}.": "छूट {{amount}} से कम होनी चाहिए।",
+  "The discount on {{name}} must be less than {{amount}}.": "{{name}} पर छूट {{amount}} से कम होनी चाहिए।",
+  "The {{amount}} discount was removed because the quantity or price changed. Add it again if needed.": "मात्रा या दाम बदलने से {{amount}} की छूट हट गई। ज़रूरत हो तो दोबारा डालें।",
+  "Discount {{percent}}%": "छूट {{percent}}%",
+  "item discounts {{amount}}": "सामान पर छूट {{amount}}"
 }

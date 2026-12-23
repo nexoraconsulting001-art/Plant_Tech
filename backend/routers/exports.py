@@ -62,7 +62,8 @@ PARTS = [
     ("ai_usage", "ai_usage", None), ("customer_ledger", "customer_ledger", None),
 ]
 BILL_COLUMNS = ("invoice_number", "date_key", "created_at", "status", "customer_name", "customer_phone",
-                "payment_method", "subtotal", "discount", "gst_total", "grand_total")
+                "payment_method", "subtotal", "discount", "gst_total", "grand_total", "items_discount",
+                "discount_percent")
 TEXT_COLUMNS = {"customer_name"}  # typed by a person: escaped for spreadsheets (common.csv_text); the rest the server makes
 
 

@@ -30,7 +30,8 @@ when the bill needs it: a B2B bill (the bill has `customer_gstin`) or one of ₹
 ## Numbers and rounding
 
 `gst.split()` works on the tax-inclusive line amounts with `Decimal` and `ROUND_HALF_UP`:
-- The bill's discount is spread over the lines in proportion to their amounts. The lines are then made to add up to
+- An item's own discount (rupees off its whole line) comes off that line first.
+- The bill's discount (a percentage, in rupees on older bills) is spread over the lines in proportion to their amounts. The lines are then made to add up to
   the bill's saved total exactly (the last paisa goes on the biggest line), so **bill totals never change**.
 - Same state: CGST = SGST = value × (rate/2) / (100 + rate), each rounded to the paisa, so they are always equal.
   Other state: IGST = value × rate / (100 + rate), rounded. Taxable value = line value − tax.

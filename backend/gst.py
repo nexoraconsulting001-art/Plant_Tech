@@ -175,6 +175,17 @@ def _paise(x: Decimal) -> Decimal:
     return x.quantize(PAISA, rounding=ROUND_HALF_UP)
 
 
+def line_value(line: dict) -> Decimal:
+    """What a bill line comes to after its own discount (rupees off the whole line), before the order's discount."""
+    gross = _paise(_d(line["price"]) * _d(line["quantity"]))
+    return max(gross - _paise(_d(line.get("discount") or 0)), ZERO)
+
+
+def percent_of(amount: float, percent: float) -> float:
+    """The order's percentage discount in rupees, to the paisa (half up). The app works it out the same way."""
+    return float(_paise(_paise(_d(amount)) * _d(percent) / 100))
+
+
 @dataclass
 class TaxLine:
     index: int
@@ -247,8 +258,9 @@ def split(lines: Iterable[dict], discount: float = 0, *, total: float | None = N
           composition: bool = False, codes: dict[str, dict] | None = None) -> Split:
     """Split tax-inclusive bill lines into taxable value and CGST+SGST (same state) or IGST (another state).
 
-    lines: {price, quantity, gst_percent, hsn?, exempt?, product_id?} as saved on a bill.
-    discount: spread over the lines in proportion to their amounts.
+    lines: {price, quantity, discount?, gst_percent, hsn?, exempt?, product_id?} as saved on a bill; `discount` is the
+      line's own discount in rupees, taken off that line first.
+    discount: the order's discount in rupees, spread over the lines in proportion to their amounts.
     total: the bill's grand total; the lines are made to add up to it exactly (the last paisa of rounding goes on
       the biggest line), so the bill's total never changes. Default: amounts minus discount.
     composition: a composition shop collects no tax (bill of supply), so every line is taxable value only.
@@ -258,7 +270,7 @@ def split(lines: Iterable[dict], discount: float = 0, *, total: float | None = N
     """
     lines = list(lines)
     codes = codes or {}
-    gross = [_paise(_d(l["price"]) * _d(l["quantity"])) for l in lines]
+    gross = [line_value(l) for l in lines]
     subtotal = sum(gross, ZERO)
     discount_d = min(_paise(_d(discount or 0)), subtotal)
     target = _paise(_d(total)) if total is not None else subtotal - discount_d

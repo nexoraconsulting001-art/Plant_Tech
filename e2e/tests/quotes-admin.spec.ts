@@ -1,7 +1,7 @@
 // QUOTE: saved orders as quotes; ADMIN: App overview (docs/TEST-CATALOGUE.md)
 import { expect, test } from "@playwright/test";
 
-import { addItem, home, startOrderForNewCustomer, tag } from "./helpers";
+import { addItem, amount, home, startOrderForNewCustomer, tag } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await home(page);
@@ -14,6 +14,24 @@ test("QUOTE-01 an order left unpaid is kept and shows under open quotes on New o
   await page.goto("/");
   await page.getByTestId("home-new-order").click();
   await expect(page.getByTestId(`draft-${name}`)).toBeVisible();
+});
+
+test("QUOTE-02 a quote keeps its item discount and its percentage", async ({ page }) => {
+  const name = `Discount Quote ${tag()}`;
+  await startOrderForNewCustomer(page, name);
+  await addItem(page, "Areca Palm");
+  await page.getByTestId("cart-line-discount-Areca Palm").fill("20");
+  await page.getByTestId("cart-discount").fill("10");
+  const total = await amount(page, "cart-total");
+  await page.waitForResponse((r) => r.url().includes("/orders/cart") && r.request().method() === "PUT" && r.ok()
+    && r.request().postDataJSON().discount_percent === 10);
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("hh.order")).forEach((k) => localStorage.removeItem(k)));
+  await page.goto("/");
+  await page.getByTestId("home-new-order").click();
+  await page.getByTestId(`draft-${name}`).click();
+  await expect(page.getByTestId("cart-line-discount-Areca Palm")).toHaveValue("20");
+  await expect(page.getByTestId("cart-discount")).toHaveValue("10");
+  expect(await amount(page, "cart-total")).toBe(total);
 });
 
 test("ADMIN-01 an app admin opens App overview from More and sees the totals", async ({ page }) => {

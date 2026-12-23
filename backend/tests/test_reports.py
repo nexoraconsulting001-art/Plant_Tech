@@ -116,7 +116,7 @@ async def legacy_employees_report(owner, range_="day", on=""):
     anchor = datetime.strptime(on, "%Y-%m-%d").date() if on else now_ist().date()
     keys, _, _ = _report_buckets(range_, anchor)
     invs = await db.invoices.find({"business_id": bid, **LIVE, "date_key": {"$in": keys}},
-                                  {"_id": 0, "grand_total": 1, "discount": 1, "created_at": 1, "first_billed_at": 1, "created_by": 1,
+                                  {"_id": 0, "grand_total": 1, "discount": 1, "items_discount": 1, "created_at": 1, "first_billed_at": 1, "created_by": 1,
                                    "customer_id": 1, "items.quantity": 1, "items.unit": 1, "items.price": 1,
                                    "items.list_price": 1}).to_list(50000)
     users = await db.users.find({"business_id": bid, "role": {"$in": ["owner", "worker"]}},
@@ -129,7 +129,7 @@ async def legacy_employees_report(owner, range_="day", on=""):
         return people.setdefault(pid, {
             "id": pid, "name": u.get("name", ""), "role": "owner" if u.get("role") == "owner" else "employee",
             "active": bool(u) and u.get("active", True), "orders": 0, "sales": 0.0, "items": 0.0, "discount": 0.0,
-            "customers": set(), "first_at": None, "last_at": None, "price_lines": 0, "price_less": 0.0})
+            "items_discount": 0.0, "customers": set(), "first_at": None, "last_at": None, "price_lines": 0, "price_less": 0.0})
 
     for u in users:
         if u.get("active", True) or u["role"] == "owner":
@@ -141,6 +141,7 @@ async def legacy_employees_report(owner, range_="day", on=""):
         r["orders"] += 1
         r["sales"] += inv["grand_total"]
         r["discount"] += inv.get("discount", 0)
+        r["items_discount"] += inv.get("items_discount", 0)
         if inv.get("customer_id"):
             r["customers"].add(inv["customer_id"])
         sold = _first_billed(inv)
@@ -155,7 +156,8 @@ async def legacy_employees_report(owner, range_="day", on=""):
     rows = []
     for r in people.values():
         lines, less = r.pop("price_lines"), r.pop("price_less")
-        rows.append({**r, "sales": money(r["sales"]), "discount": money(r["discount"]), "customers": len(r["customers"]),
+        rows.append({**r, "sales": money(r["sales"]), "discount": money(r["discount"]),
+                     "items_discount": money(r["items_discount"]), "customers": len(r["customers"]),
                      "avg_bill": money(r["sales"] / r["orders"]) if r["orders"] else 0,
                      "share": round(r["sales"] / total, 4) if total else 0,
                      "price_changes": {"lines": lines, "less": money(less)}})

@@ -62,3 +62,54 @@ test("BILL-04 a saved bill appears in the Orders list", async ({ page }) => {
   await page.getByTestId("orders-search").fill(name);
   await expect(page.getByText(name).first()).toBeVisible();
 });
+
+test("BILL-05 an item's rupee discount, then the order's percentage, on the order and the bill", async ({ page }) => {
+  await startOrderForNewCustomer(page, `Discount Customer ${tag()}`);
+  await addItem(page, "Money Plant");
+  await page.getByTestId("cart-qty-Money Plant-value").fill("2");
+  await page.getByTestId("cart-qty-Money Plant-value").blur();
+  const full = await amount(page, "cart-total");
+  await page.getByTestId("cart-line-discount-Money Plant").fill("50");
+  expect(await amount(page, "cart-amount-Money Plant")).toBe(full - 50);
+  await page.getByTestId("cart-discount").pressSequentially("12.5");
+  await expect(page.getByTestId("cart-discount")).toHaveValue("12.5");
+  const total = await amount(page, "cart-total");
+  expect(total).toBeCloseTo((full - 50) * 0.875, 1);
+  await page.getByTestId("cart-pay").click();
+  await page.getByTestId("pay-Cash").click();
+  await expect(page.getByTestId("bill-paid")).toBeVisible();
+  expect(await amount(page, "bill-total")).toBe(total);
+  await expect(page.getByTestId("bill-discount-Money Plant")).toContainText("₹50");
+  await expect(page.getByText("Discount 12.5%")).toBeVisible();
+});
+
+test("BILL-06 changing the quantity removes the item's discount and says so", async ({ page }) => {
+  await startOrderForNewCustomer(page, `Changed Customer ${tag()}`);
+  await addItem(page, "Money Plant");
+  const one = await amount(page, "cart-total");
+  const qty = page.getByTestId("cart-qty-Money Plant-value");
+  await qty.fill("3");
+  await qty.blur();
+  await page.getByTestId("cart-line-discount-Money Plant").fill("50");
+  expect(await amount(page, "cart-total")).toBe(3 * one - 50);
+  await qty.fill("1");
+  await qty.blur();
+  expect(await amount(page, "cart-total")).toBe(one);
+  await expect(page.getByTestId("cart-line-discount-Money Plant")).toHaveValue("");
+  await expect(page.getByTestId("cart-discount-cleared-Money Plant")).toContainText("₹50");
+});
+
+test("BILL-07 a discount as big as the item is refused before payment", async ({ page }) => {
+  await startOrderForNewCustomer(page, `Too Much ${tag()}`);
+  await addItem(page, "Money Plant");
+  const one = await amount(page, "cart-total");
+  const off = page.getByTestId("cart-line-discount-Money Plant");
+  await off.fill(String(one));
+  await expect(page.getByTestId("cart-discount-error-Money Plant")).toBeVisible();
+  expect(await amount(page, "cart-total")).toBe(one);
+  await page.getByTestId("cart-pay").click();
+  await expect(page.getByTestId("pay-total")).toHaveCount(0);
+  await off.fill("5");
+  await page.getByTestId("cart-pay").click();
+  expect(await amount(page, "pay-total")).toBe(one - 5);
+});

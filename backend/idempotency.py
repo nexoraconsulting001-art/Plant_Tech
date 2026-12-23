@@ -29,9 +29,9 @@ IdempotencyKey = Header(None, alias="Idempotency-Key", min_length=8, max_length=
 KEEP_DAYS = 7
 
 
-def fingerprint(body: BaseModel, include: set[str] | None = None) -> str:
-    """A hash of what the request is (the `include` fields of its body, or all of them)."""
-    seen = body.model_dump(include=include)
+def fingerprint(body: BaseModel, include: set[str] | None = None, exclude: dict | None = None) -> str:
+    """A hash of what the request is (the `include` fields of its body, or all of them, less `exclude`)."""
+    seen = body.model_dump(include=include, exclude=exclude)
     return hashlib.sha256(json.dumps(seen, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 

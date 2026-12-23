@@ -248,7 +248,8 @@ async def employees_report(range: Literal["day", "week", "month"] = "day",  # no
                            on: str = Query("", alias="date", pattern=f"^({DATE})?$"),
                            owner: dict = Depends(auth.require("owner"))):
     """Who billed what in a day, week or month: the owner and every employee (switched-off ones only if
-    they billed), most sales first. `price_changes` = lines sold at a price other than the shop price."""
+    they billed), most sales first. `price_changes` = lines sold at a price other than the shop price;
+    `discount` = given on whole orders, `items_discount` = given on single items."""
     db = get_db()
     bid = owner["business_id"]
     anchor = datetime.strptime(on, "%Y-%m-%d").date() if on else now_ist().date()
@@ -257,6 +258,7 @@ async def employees_report(range: Literal["day", "week", "month"] = "day",  # no
     bills = [match, {"$group": {
         "_id": _MAKER, "name": {"$first": {"$ifNull": ["$created_by.name", ""]}}, "orders": {"$sum": 1},
         "sales": {"$sum": "$grand_total"}, "discount": {"$sum": {"$ifNull": ["$discount", 0]}},
+        "items_discount": {"$sum": {"$ifNull": ["$items_discount", 0]}},
         "customers": {"$addToSet": "$customer_id"}, "first_at": {"$min": _SOLD}, "last_at": {"$max": _SOLD}}}]
     lines = [match, {"$unwind": "$items"}, {"$group": {
         "_id": _MAKER,
@@ -278,7 +280,7 @@ async def employees_report(range: Literal["day", "week", "month"] = "day",  # no
         return people.setdefault(pid, {
             "id": pid, "name": u.get("name", ""), "role": "owner" if u.get("role") == "owner" else "employee",
             "active": bool(u) and u.get("active", True), "orders": 0, "sales": 0.0, "items": 0.0, "discount": 0.0,
-            "customers": 0, "first_at": None, "last_at": None, "price_lines": 0, "price_less": 0.0})
+            "items_discount": 0.0, "customers": 0, "first_at": None, "last_at": None, "price_lines": 0, "price_less": 0.0})
 
     for u in users:
         if u.get("active", True) or u["role"] == "owner":
@@ -286,7 +288,7 @@ async def employees_report(range: Literal["day", "week", "month"] = "day",  # no
     for g in billed:
         r = person(g["_id"])
         r["name"] = r["name"] or g["name"]
-        for k in ("orders", "sales", "discount", "first_at", "last_at"):
+        for k in ("orders", "sales", "discount", "items_discount", "first_at", "last_at"):
             r[k] = g[k]
         for k in ("items", "price_lines", "price_less"):
             r[k] = per_line.get(g["_id"], {}).get(k, r[k])
@@ -297,6 +299,7 @@ async def employees_report(range: Literal["day", "week", "month"] = "day",  # no
     for r in people.values():
         lines, less = r.pop("price_lines"), r.pop("price_less")
         rows.append({**r, "sales": money(r["sales"]), "discount": money(r["discount"]),
+                     "items_discount": money(r["items_discount"]),
                      "avg_bill": money(r["sales"] / r["orders"]) if r["orders"] else 0,
                      "share": round(r["sales"] / total, 4) if total else 0,
                      "price_changes": {"lines": lines, "less": money(less)}})
@@ -309,9 +312,11 @@ async def employees_report(range: Literal["day", "week", "month"] = "day",  # no
 EXPORT_MAX_BILLS = 20_000
 EXPORT_BILL_FIELDS = {"_id": 0, "invoice_number": 1, "date_key": 1, "created_at": 1, "status": 1, "customer_name": 1,
                       "customer_phone": 1, "payment_method": 1, "subtotal": 1, "discount": 1, "gst_total": 1,
-                      "grand_total": 1, "created_by": 1, "paid_amount": 1, "credit_amount": 1}
+                      "grand_total": 1, "created_by": 1, "paid_amount": 1, "credit_amount": 1,
+                      "items_discount": 1, "discount_percent": 1}
 BILL_HEADERS = ["Bill", "Date", "Time", "Customer", "Phone", "Payment", "Items total", "Discount", "GST", "Total",
-                "Status", "Billed by", "Paid now", "On credit"]
+                "Status", "Billed by", "Paid now", "On credit", "Item discounts", "Discount %"]
+# "Items total" is after the item discounts; "Discount" is the one on the whole order, so items total - discount = total
 BILL_TEXT = {3, 11}  # columns typed by a person: written as text, never as a formula
 
 
@@ -325,7 +330,8 @@ def _bill_row(b: dict) -> list:
             b.get("customer_phone") or "", b.get("payment_method") or "", money(b.get("subtotal") or 0),
             money(b.get("discount") or 0), money(b.get("gst_total") or 0), money(b.get("grand_total") or 0),
             b.get("status") or "Paid", (b.get("created_by") or {}).get("name", ""),
-            money(b["paid_amount"] if b.get("credit_amount") else b.get("grand_total") or 0), money(b.get("credit_amount") or 0)]
+            money(b["paid_amount"] if b.get("credit_amount") else b.get("grand_total") or 0), money(b.get("credit_amount") or 0),
+            money(b.get("items_discount") or 0), money(b.get("discount_percent") or 0)]
 
 
 PAYMENT_HEADERS = ["Date", "Time", "Customer", "Method", "Amount", "Note", "Received by"]
@@ -386,7 +392,7 @@ def _xlsx(shop: str, report: dict, rows: list[list], payments: list[list] | None
         for c, v in enumerate(row):
             put(bills, r, c, v)
     bills.set_column(0, 2, 12), bills.set_column(3, 3, 22), bills.set_column(4, 5, 14), bills.set_column(6, 9, 12)
-    bills.set_column(10, 11, 14), bills.freeze_panes(1, 0)
+    bills.set_column(10, 11, 14), bills.set_column(12, 15, 13), bills.freeze_panes(1, 0)
     items = wb.add_worksheet("Items")
     for c, h in enumerate(["Item", "Quantity", "Amount"]):
         put(items, 0, c, h, bold)

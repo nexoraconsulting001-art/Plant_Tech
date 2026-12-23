@@ -28,7 +28,7 @@ import { NetStatus } from "@/src/components/net-status";
 import { Sheet } from "@/src/components/sheet";
 import { useToast } from "@/src/components/toast";
 import { BottomBar, Button, Chip, ErrorView, Field, Header, Icon, LoadingView, Screen, T } from "@/src/components/ui";
-import { formatCurrency, formatDate, formatPhone, formatQtyUnit, formatTime } from "@/src/format";
+import { formatCurrency, formatDate, formatPhone, formatQty, formatQtyUnit, formatTime } from "@/src/format";
 import { colors, radius, spacing } from "@/src/theme";
 import { billChanged } from "@/src/order";
 import { billSplit } from "@/src/payments";
@@ -232,6 +232,9 @@ export default function Bill() {
                     {t("Shop price")} <T v="caption" style={{ textDecorationLine: "line-through" }}>{formatCurrency(it.list_price)}</T>
                   </T>
                 )}
+                {!!it.discount && (
+                  <T v="caption" testID={`bill-discount-${it.name}`}>{t("Discount")} - {formatCurrency(it.discount)}</T>
+                )}
                 {isOwner && !!it.short_qty && (
                   <T v="caption" color={colors.amberInk} testID={`bill-short-${it.name}`}>
                     {t("{{n}} sold without stock", { n: formatQtyUnit(it.short_qty, it.unit ?? "pcs") })}
@@ -242,7 +245,7 @@ export default function Bill() {
             </View>
           ))}
           <View style={{ height: 1, backgroundColor: colors.line, marginVertical: spacing.xs }} />
-          {inv.discount > 0 && <Line label={t("Discount")} value={`- ${formatCurrency(inv.discount)}`} />}
+          {inv.discount > 0 && <Line label={inv.discount_percent ? t("Discount {{percent}}%", { percent: formatQty(inv.discount_percent) }) : t("Discount")} value={`- ${formatCurrency(inv.discount)}`} />}
           {inv.gst_breakup.map((g) => (
             <Line key={g.rate} label={t("Includes GST {{rate}}%", { rate: g.rate })} value={formatCurrency(g.tax)} />
           ))}

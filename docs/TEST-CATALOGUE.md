@@ -35,9 +35,13 @@ Screen tests run against the local test server (`backend/tests/devserver.py`: a 
 | BILL-02 | A decimal quantity (1.5) is kept on the order and on the bill, total 1.5 times the price | billing.spec.ts |
 | BILL-03 | A bill with two items adds both to the total | billing.spec.ts |
 | BILL-04 | A saved bill appears in the Orders list | billing.spec.ts |
+| BILL-05 | An item's discount in rupees comes off its whole line, then the order's percentage; the bill shows both and the same total | billing.spec.ts |
+| BILL-06 | Changing an item's quantity removes its discount and says so | billing.spec.ts |
+| BILL-07 | A discount as big as the item's value is refused; the order can't go to payment until it is put right | billing.spec.ts |
 | CREDIT-01 | A bill put fully on credit shows the whole amount on credit | credit.spec.ts |
 | CREDIT-02 | A part payment (100 now) keeps the rest on credit | credit.spec.ts |
 | QUOTE-01 | An order left unpaid is kept and shows under open quotes on New order | quotes-admin.spec.ts |
+| QUOTE-02 | A quote's item discount and order percentage are still there when it is opened again | quotes-admin.spec.ts |
 | ADMIN-01 | An app admin opens App overview from More and sees shops, bills and sales | quotes-admin.spec.ts |
 | ADMIN-02 | App overview leaves the demo shop out of its totals and says so; the shop list still shows it, marked | quotes-admin.spec.ts |
 | ADMIN-03 | A shop's page shows its order value in rupees for each day: 7 days, then all 30 | quotes-admin.spec.ts |
@@ -51,7 +55,7 @@ Grouped by file in the report. The main areas:
 | Area | Files |
 |---|---|
 | Sign up, login, roles | test_auth, test_roles_and_tenancy, test_account |
-| Bills and GST | test_sales, test_sale_txn, test_gst, test_units, test_short_stock, test_bill_correction, test_idempotency, test_app_billing_contract |
+| Bills and GST | test_discounts, test_sales, test_sale_txn, test_gst, test_units, test_short_stock, test_bill_correction, test_idempotency, test_app_billing_contract |
 | Credit and customers | test_credit, test_customers |
 | Orders and quotes | test_quotes, test_carts_today, test_paper_orders |
 | Products, stock, suppliers | test_products_library, test_purchases_suppliers, test_suppliers_stats, test_search, test_search_hot_path, test_plant_names |

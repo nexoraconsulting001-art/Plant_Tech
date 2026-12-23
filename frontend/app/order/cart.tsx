@@ -1,5 +1,5 @@
 // The customer's quote (Dec 2026: the saved order is now called a quote): change how many, the price for this
-// customer, remove, discount; "Share quote" sends it on WhatsApp or as a QUOTATION PDF; "Create order" goes to
+// customer, discounts (rupees off an item's line, a percentage off the order; src/discount.ts), remove; "Share quote" sends it on WhatsApp or as a QUOTATION PDF; "Create order" goes to
 // payment (credit too) and makes the bill, which empties the quote. Correcting a bill keeps "Order".
 // A changed price shows the shop's price struck through; once billed nothing can be changed.
 // More than the stock count: the owner may (a warning shows what the stock will go to), an employee may not.
@@ -17,7 +17,8 @@ import { CartItem, isLoose, useCart } from "@/src/cart-context";
 import { NetStatus } from "@/src/components/net-status";
 import { CorrectionBanner, DiscardOrder, OrderCustomerBar } from "@/src/components/order-customer";
 import { useToast } from "@/src/components/toast";
-import { BottomBar, Button, EmptyState, Field, Header, Icon, MAX_FONT_SCALE, Screen, Stepper, T, Thumb, Toggle } from "@/src/components/ui";
+import { BottomBar, Button, EmptyState, Header, Icon, MAX_FONT_SCALE, Screen, Stepper, T, Thumb, Toggle } from "@/src/components/ui";
+import { discountTooBig, lineGross, lineTotal } from "@/src/discount";
 import { formatCurrency, plural } from "@/src/format";
 import { shareQuotePdf, shareQuoteWhatsApp } from "@/src/quote";
 import { askOwner, shortWarning } from "@/src/stock";
@@ -36,12 +37,20 @@ export default function OrderCart() {
   const [sharing, setSharing] = useState(false);
   const title = cart.correcting ? t("Order") : t("Quote");
 
+  // an item's discount must be less than the item's value before the order goes anywhere
+  function discountsOk() {
+    const bad = cart.badDiscount;
+    if (bad) toast.show(t("The discount on {{name}} must be less than {{amount}}.", { name: bad.name, amount: formatCurrency(lineGross(bad)) }), "error");
+    return !bad;
+  }
+
   async function share() {
-    if (!cart.customer || sharing) return;
+    if (!cart.customer || sharing || !discountsOk()) return;
     const how = await choose(t("Share quote"), t("Send {{name}} this quote on WhatsApp, or share it as a PDF.", { name: cart.customer.name }),
       t("WhatsApp"), t("PDF"));
     if (!how) return;
-    const q = { customer: cart.customer, items: cart.items, discount: cart.discount, gstRemoved: cart.gstRemoved, total: cart.total };
+    const q = { customer: cart.customer, items: cart.items, discount: cart.discount, discountPercent: cart.discountPercent,
+      itemsDiscount: cart.itemsDiscount, gstRemoved: cart.gstRemoved, total: cart.total };
     setSharing(true);
     try {
       if (how === "yes") await shareQuoteWhatsApp(q, biz.data?.name ?? "");
@@ -79,11 +88,25 @@ export default function OrderCart() {
         <Button title={t("Add more items")} icon="plus" variant="dashed" size="md" onPress={back} testID="cart-add-more" />
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.sm }}>
-          <T v="bodyLarge" style={{ flex: 1 }}>{t("Discount ₹")}</T>
-          <Field style={{ width: 140 }} value={cart.discount ? String(cart.discount) : ""} placeholder="0" keyboardType="decimal-pad"
-            accessibilityLabel={t("Discount")} testID="cart-discount" inputStyle={{ textAlign: "right" }}
-            onChangeText={(v) => cart.setDiscount(Number(v.replace(/[^0-9.]/g, "")) || 0)} />
+          <View style={{ flex: 1 }}>
+            <T v="bodyLarge">{t("Discount on the order")}</T>
+            {cart.discount > 0 && !!cart.discountPercent && (
+              <T v="small" testID="cart-discount-amount">- {formatCurrency(cart.discount)}</T>
+            )}
+          </View>
+          <AmountBox value={cart.discountPercent ?? 0} suffix="%" max={100} label={t("Discount on the order, in percent")} testID="cart-discount"
+            onChange={(v) => cart.setDiscountPercent(v)} />
         </View>
+        {cart.discount > 0 && !cart.discountPercent && ( // given in rupees before percentages (an older quote or bill)
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+            <T v="small" style={{ flex: 1 }} testID="cart-discount-old">
+              {t("This order already has {{amount}} off. A percentage replaces it.", { amount: formatCurrency(cart.discount) })}
+            </T>
+            <Pressable accessibilityRole="button" onPress={cart.removeDiscount} testID="cart-discount-remove" style={{ minHeight: 48, justifyContent: "center" }}>
+              <T v="bold" color={colors.red}>{t("Remove")}</T>
+            </Pressable>
+          </View>
+        )}
         {isOwner && cart.gstAvailable > 0.004 && (
           <View style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, borderRadius: radius.lg, backgroundColor: colors.page }}>
             <Toggle title={t("Bill without GST")} subtitle={t("The total stays the same. No GST is shown on this bill.")}
@@ -98,6 +121,9 @@ export default function OrderCart() {
             <T v="label">{t("Total")}</T>
             {cart.gstIncluded > 0.004 && <T v="small">{t("Includes GST {{gst}}", { gst: formatCurrency(cart.gstIncluded) })}</T>}
             {cart.gstRemoved && <T v="small">{t("No GST on this bill")}</T>}
+            {cart.discount + cart.itemsDiscount > 0.004 && (
+              <T v="small" testID="cart-saved">{t("Discount {{amount}} in all", { amount: formatCurrency(cart.discount + cart.itemsDiscount) })}</T>
+            )}
           </View>
           <T v="amount" testID="cart-total">{formatCurrency(cart.total)}</T>
         </View>
@@ -107,7 +133,7 @@ export default function OrderCart() {
               testID="cart-share-quote" />
           )}
           <Button title={cart.correcting ? t("Take payment") : t("Create order")} icon="cash-register" style={{ flex: 1.3 }}
-            onPress={() => (cart.customer ? router.push("/order/pay") : pickCustomer())} testID="cart-pay" />
+            onPress={() => { if (discountsOk()) (cart.customer ? router.push("/order/pay") : pickCustomer()); }} testID="cart-pay" />
         </View>
       </BottomBar>
     </Screen>
@@ -122,6 +148,9 @@ function Line({ it }: { it: CartItem }) {
   const loose = isLoose(it.product_id);
   const shop = it.list_price ?? it.price;
   const changed = !loose && Math.abs(it.price - shop) > 0.004;
+  const off = it.discount ?? 0;
+  const gross = lineGross(it);
+  const tooBig = discountTooBig(it);
   const measured = measuredUnit(it.unit);
   const stock = !loose && it.stock != null ? it.stock : null; // when it was added; the Pay screen checks again
   const short = stock != null && it.quantity > stock + 1e-9;
@@ -134,7 +163,10 @@ function Line({ it }: { it: CartItem }) {
           <T v="bold">{it.name}</T>
           {loose && <T v="small">{t("not from stock")}</T>}
         </View>
-        <T v="number">{formatCurrency(it.price * it.quantity)}</T>
+        <View style={{ alignItems: "flex-end" }}>
+          {off > 0 && !tooBig && <T v="small" style={{ textDecorationLine: "line-through" }}>{formatCurrency(gross)}</T>}
+          <T v="number" testID={`cart-amount-${it.name}`}>{formatCurrency(lineTotal(it))}</T>
+        </View>
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
         <View style={{ flex: 1 }}>
@@ -146,6 +178,27 @@ function Line({ it }: { it: CartItem }) {
           )}
         </View>
         <PriceBox price={it.price} onChange={(v) => cart.setPrice(it.product_id, v)} name={it.name} changed={changed} />
+      </View>
+      <View style={{ gap: spacing.xs }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <T v="label">{t("Discount ₹")}</T>
+            <T v="small">{t("off this item's total")}</T>
+          </View>
+          <AmountBox value={off} prefix="₹" error={tooBig} label={t("Discount on {{name}}, in rupees", { name: it.name })}
+            testID={`cart-line-discount-${it.name}`} onChange={(v) => cart.setLineDiscount(it.product_id, v)} />
+        </View>
+        {tooBig && (
+          <T v="small" color={colors.red} testID={`cart-discount-error-${it.name}`}>
+            {t("The discount must be less than {{amount}}.", { amount: formatCurrency(gross) })}
+          </T>
+        )}
+        {!!it.discount_was && (
+          <T v="small" color={colors.amberInk} testID={`cart-discount-cleared-${it.name}`}>
+            {t("The {{amount}} discount was removed because the quantity or price changed. Add it again if needed.",
+              { amount: formatCurrency(it.discount_was) })}
+          </T>
+        )}
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Pressable accessibilityLabel={t("Remove")} onPress={() => cart.removeItem(it.product_id)} testID={`cart-remove-${it.name}`}
@@ -187,6 +240,36 @@ function PriceBox({ price, onChange, name, changed }: { price: number; onChange:
         }}
         onBlur={() => setText(String(price))}
         style={{ flex: 1, minWidth: 0, width: 0, minHeight: 48, paddingHorizontal: spacing.sm, paddingRight: spacing.md, textAlign: "right", fontFamily: fonts.semibold, fontSize: 20, color: colors.ink }} />
+    </View>
+  );
+}
+
+// "₹ [50]" or "[10] %": a discount, empty when there is none. At most 2 decimals; more than `max` can't be typed.
+function AmountBox({ value, onChange, label, testID, prefix, suffix, error, max }: {
+  value: number; onChange: (v: number) => void; label: string; testID: string; prefix?: string; suffix?: string; error?: boolean; max?: number;
+}) {
+  const [text, setText] = useState(value ? String(value) : "");
+  // cleared or replaced from outside (the quantity changed); while typing "12." the text stays as typed
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    if ((Number(text) || 0) !== value) setText(value ? String(value) : "");
+  }
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", width: 140, minHeight: 52, borderWidth: 2, borderRadius: radius.md,
+      borderColor: error ? colors.red : value ? colors.amber : colors.lineStrong, backgroundColor: colors.surface, paddingHorizontal: spacing.md }}>
+      {!!prefix && <T v="bold" style={{ fontSize: 20 }}>{prefix}</T>}
+      <TextInput value={text} keyboardType="decimal-pad" selectTextOnFocus maxFontSizeMultiplier={MAX_FONT_SCALE} placeholder="0"
+        placeholderTextColor={colors.muted} accessibilityLabel={label} testID={testID}
+        onChangeText={(v) => {
+          const clean = v.replace(/[^0-9.]/g, "");
+          if (!/^\d*\.?\d{0,2}$/.test(clean) || (max != null && Number(clean) > max)) return;
+          setText(clean);
+          onChange(Number(clean) || 0);
+        }}
+        onBlur={() => setText(value ? String(value) : "")}
+        style={{ flex: 1, minWidth: 0, width: 0, minHeight: 48, paddingHorizontal: spacing.sm, textAlign: "right", fontFamily: fonts.semibold, fontSize: 20, color: colors.ink }} />
+      {!!suffix && <T v="bold" style={{ fontSize: 20 }}>{suffix}</T>}
     </View>
   );
 }

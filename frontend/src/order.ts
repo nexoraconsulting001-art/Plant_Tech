@@ -74,9 +74,10 @@ export function useCreateBill() {
   const send = (method: PaymentMethod, allowShort: boolean, key: string, upiId?: string, paid?: number): Promise<Invoice> =>
     apiPost(fixing ? `/invoices/${fixing.id}/correct` : "/invoices", {
       items: cart.items.map((i) => ({ product_id: isLoose(i.product_id) ? null : i.product_id, name: i.name, quantity: i.quantity, price: i.price,
-        unit: i.unit ?? null })),
+        unit: i.unit ?? null, ...(i.discount ? { discount: i.discount } : {}) })),
       customer_id: cart.customer!.id,
-      discount: cart.discount,
+      discount: cart.discount, // in rupees; the server works it out again from the percentage
+      ...(cart.discountPercent ? { discount_percent: cart.discountPercent } : {}),
       payment_method: method,
       gst_removed: cart.gstRemoved,
       ...(allowShort ? { allow_short: true } : {}),

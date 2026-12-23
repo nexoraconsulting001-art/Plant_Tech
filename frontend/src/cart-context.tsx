@@ -4,6 +4,8 @@
 // GET /orders/cart/today); billing or discarding removes them.
 // product_id "loose-…" = a line billed without stock; the server gets product_id null for it.
 // price = the price for this order; list_price = the shop's price when the item was added.
+// discount (a line) = rupees off the whole line, cleared when its quantity or price changes (discount.ts).
+// discountPercent = the order's discount, after the items'; discount (the order) = rupees, from before percentages.
 // gstRemoved = the owner's "Bill without GST": same total, no GST shown (saved with the order).
 // unit = the product's unit when it was added (none = pieces): 1.5 is allowed for kg, litre, metre only.
 // Correcting a bill (the owner): startCorrection loads the bill's lines as the order, with `correcting` set. Such an
@@ -24,6 +26,7 @@ import { ApiError, apiGet } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { CartSync, Order } from "@/src/cart-sync";
 import { notice } from "@/src/confirm";
+import { changeLine, discountTooBig, lineTotal, orderTotals } from "@/src/discount";
 import { plural } from "@/src/format";
 import type { Invoice, Product } from "@/src/types";
 import { MAX_QTY, measuredUnit, roundQty } from "@/src/units";
@@ -38,6 +41,8 @@ export type CartItem = {
   image_path?: string | null;
   stock?: number | null;
   unit?: string | null;
+  discount?: number; // rupees off the whole line
+  discount_was?: number; // the discount that a new quantity or price cleared (on this phone only)
 };
 
 export type OrderCustomer = { id: string; name: string; phone: string; purchase_count?: number; outstanding?: number };
@@ -47,7 +52,7 @@ export type OrderCustomer = { id: string; name: string; phone: string; purchase_
 export type Correction = { id: string; number: string; until: string; returning: Record<string, number>; paid?: number; paidBy?: string };
 
 // The customer's saved order: none, or it couldn't be read (offline, no answer).
-type Saved = { items: CartItem[]; discount: number; gstRemoved: boolean } | null | "unreadable";
+type Saved = { items: CartItem[]; discount: number; discountPercent: number | null; gstRemoved: boolean } | null | "unreadable";
 
 type CartContextType = {
   customer: OrderCustomer | null;
@@ -56,8 +61,14 @@ type CartContextType = {
   setQuantity: (product_id: string, qty: number) => void;
   setPrice: (product_id: string, price: number) => void;
   removeItem: (product_id: string) => void;
-  discount: number;
-  setDiscount: (d: number) => void;
+  setLineDiscount: (product_id: string, rupees: number) => void;
+  discount: number; // the order's discount in rupees, worked out from the percentage when there is one
+  discountPercent: number | null;
+  setDiscountPercent: (percent: number | null) => void; // also takes away a rupee discount from before
+  removeDiscount: () => void;
+  itemsDiscount: number; // the items' own discounts together
+  subtotal: number; // after the items' discounts, before the order's
+  badDiscount: CartItem | null; // an item whose discount is not less than its value: can't be billed or shared
   count: number;
   total: number;
   gstIncluded: number; // 0 when GST is removed from this bill
@@ -93,7 +104,7 @@ const noSync = () => () => {};
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const uid = user?.id ?? null;
-  const blank: Order = { uid, customer: null, items: [], discount: 0, gstRemoved: false, correcting: null, billKey: null, inDoubt: false,
+  const blank: Order = { uid, customer: null, items: [], discount: 0, discountPercent: null, gstRemoved: false, correcting: null, billKey: null, inDoubt: false,
     loaded: true };
   const [state, setState] = useState<Order>(blank);
   const order = state.uid === uid ? state : blank; // a new log in starts with no order
@@ -139,12 +150,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const waiting = sync?.waiting(c.id);
     if (waiting) {
       return waiting.kind === "drop" ? null
-        : { items: fitLines(waiting.body.items), discount: waiting.body.discount, gstRemoved: waiting.body.gst_removed };
+        : { items: fitLines(waiting.body.items), discount: waiting.body.discount,
+          discountPercent: waiting.body.discount_percent ?? null, gstRemoved: waiting.body.gst_removed };
     }
     if (!onlineManager.isOnline()) return "unreadable";
     try {
       const s = await apiGet(`/orders/cart?customer_id=${encodeURIComponent(c.id)}`);
-      return s ? { items: fitLines(s.items ?? []), discount: s.discount ?? 0, gstRemoved: !!s.gst_removed } : null;
+      return s ? { items: fitLines(s.items ?? []), discount: s.discount ?? 0, discountPercent: s.discount_percent ?? null,
+        gstRemoved: !!s.gst_removed } : null;
     } catch (e) {
       // refused (e.g. no such customer): there is none; no answer or a server error: unknown, merged when it can be read
       return e instanceof ApiError && e.status >= 400 && e.status < 500 ? null : "unreadable";
@@ -158,7 +171,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (o.customer?.id === c.id && !o.correcting) return howMany(o.items);
     const saved = await load(c);
     const s = found(saved);
-    put({ ...blank, customer: c, items: s?.items ?? [], discount: s?.discount ?? 0, gstRemoved: s?.gstRemoved ?? false,
+    put({ ...blank, customer: c, items: s?.items ?? [], discount: s?.discount ?? 0, discountPercent: s?.discountPercent ?? null,
+      gstRemoved: s?.gstRemoved ?? false,
       loaded: saved !== "unreadable" });
     return howMany(s?.items ?? []);
   }
@@ -178,7 +192,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       else sync?.forget(from.customer.id);
     }
     const extra = (s?.items ?? []).filter((x) => !from.items.some((i) => i.product_id === x.product_id));
-    change(() => ({ ...from, uid, customer: c, items: [...from.items, ...extra], discount: from.discount || s?.discount || 0,
+    const own = from.discountPercent || from.discount; // this order's discount, else the saved one's
+    change(() => ({ ...from, uid, customer: c, items: [...from.items, ...extra], discount: own ? from.discount : s?.discount ?? 0,
+      discountPercent: own ? from.discountPercent ?? null : s?.discountPercent ?? null,
       correcting: null, loaded: saved !== "unreadable" }));
     return extra.length;
   }
@@ -237,7 +253,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     inv.items.forEach((l, i) => {
       if (!l.product_id) {
         items.push({ product_id: `loose-${Date.now().toString(36)}${i}`, name: l.name, price: l.price, list_price: l.price, quantity: l.quantity,
-          unit: l.unit ?? null });
+          unit: l.unit ?? null, discount: l.discount ?? 0 });
         return;
       }
       const p = byId.get(l.product_id);
@@ -246,12 +262,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const had = items.find((x) => x.product_id === p.id);
-      if (had) had.quantity = fitQty(had.quantity + l.quantity);
+      if (had) {
+        had.quantity = fitQty(had.quantity + l.quantity);
+        had.discount = (had.discount ?? 0) + (l.discount ?? 0);
+      }
       else items.push({ product_id: p.id, name: p.name, price: l.price, list_price: p.selling_price, quantity: l.quantity, gst_percent: p.gst_percent,
-        image_path: p.image_path, stock: p.stock + (returning[p.id] ?? 0), unit: p.unit });
+        image_path: p.image_path, stock: p.stock + (returning[p.id] ?? 0), unit: p.unit,
+        discount: l.discount ?? 0 });
     });
     put({ ...blank, customer: inv.customer_id ? { id: inv.customer_id, name: inv.customer_name, phone: inv.customer_phone } : null, items,
-      discount: inv.discount, gstRemoved: !!inv.gst_removed,
+      discount: inv.discount, discountPercent: inv.discount_percent ?? null, gstRemoved: !!inv.gst_removed,
       correcting: { id: inv.id, number: inv.invoice_number, until: inv.correct_until ?? "", returning, paid: inv.credit_amount ? inv.paid_amount ?? 0 : inv.grand_total,
         paidBy: inv.payment_method } });
     return [...new Set(skipped)];
@@ -262,30 +282,34 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const had = prev.find((i) => i.product_id === item.product_id);
       if (!had) return [...prev, { ...item, list_price: item.list_price ?? item.price, quantity: fitQty(item.quantity) }];
       const next = { ...had, unit: item.unit ?? had.unit, stock: item.stock ?? had.stock }; // the newer stock count
-      return prev.map((i) => (i === had ? { ...next, quantity: fitQty(had.quantity + item.quantity) } : i));
+      return prev.map((i) => (i === had ? changeLine(next, { quantity: fitQty(had.quantity + item.quantity) }) : i));
     });
   const setQuantity = (id: string, qty: number) =>
-    setItems((prev) => (qty <= 0 ? prev.filter((i) => i.product_id !== id) : prev.map((i) => (i.product_id === id ? { ...i, quantity: fitQty(qty) } : i))));
+    setItems((prev) => (qty <= 0 ? prev.filter((i) => i.product_id !== id) : prev.map((i) => (i.product_id === id ? changeLine(i, { quantity: fitQty(qty) }) : i))));
   const setPrice = (id: string, price: number) =>
-    setItems((prev) => prev.map((i) => (i.product_id === id ? { ...i, price: Math.max(0, price) } : i)));
+    setItems((prev) => prev.map((i) => (i.product_id === id ? changeLine(i, { price: Math.max(0, price) }) : i)));
+  const setLineDiscount = (id: string, rupees: number) =>
+    setItems((prev) => prev.map((i) => (i.product_id === id ? { ...i, discount: Math.max(0, rupees), discount_was: undefined } : i)));
   const removeItem = (id: string) => setItems((prev) => prev.filter((i) => i.product_id !== id));
 
   const { items, customer } = order;
-  const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
-  const d = Math.min(order.discount, subtotal);
+  const { subtotal, discount: d, itemsDiscount, total } = orderTotals(items, order.discount, order.discountPercent);
   const factor = subtotal ? (subtotal - d) / subtotal : 1;
   // prices include GST: the tax inside a line is amount * rate / (100 + rate)
   const gstAvailable = items.reduce((s, i) => {
     const r = i.gst_percent || 0;
-    return s + (r ? (i.price * i.quantity * factor * r) / (100 + r) : 0);
+    return s + (r ? (lineTotal(i) * factor * r) / (100 + r) : 0);
   }, 0);
   const gstRemoved = order.gstRemoved && gstAvailable > 0.004;
 
   return (
     <CartContext.Provider value={{
-      customer, items, addItem, setQuantity, setPrice, removeItem,
-      discount: d, setDiscount: (v) => change((x) => ({ ...x, discount: v })),
-      count: howMany(items), total: subtotal - d, gstIncluded: gstRemoved ? 0 : gstAvailable, gstAvailable, gstRemoved,
+      customer, items, addItem, setQuantity, setPrice, setLineDiscount, removeItem,
+      discount: d, discountPercent: order.discountPercent ?? null, itemsDiscount, subtotal,
+      setDiscountPercent: (v) => change((x) => ({ ...x, discountPercent: v || null, discount: 0 })),
+      removeDiscount: () => change((x) => ({ ...x, discountPercent: null, discount: 0 })),
+      badDiscount: items.find(discountTooBig) ?? null,
+      count: howMany(items), total, gstIncluded: gstRemoved ? 0 : gstAvailable, gstAvailable, gstRemoved,
       setGstRemoved: (v) => change((x) => ({ ...x, gstRemoved: v })),
       openFor, moveTo, startNew, discard, beforeBill, billKey, billFailed, billed,
       notSaved: !order.correcting && !!sync?.unsaved(customer?.id), saveNow: () => sync?.saveNow(),
