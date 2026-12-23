@@ -262,8 +262,9 @@ export function Segmented<V extends string>({ options, value, onChange }: {
 // for a whole-number count). A typed amount is rounded to 3 decimals and kept between min and max (never above MAX_QTY);
 // one over the max shows amber until the field is left, then snaps to the max. onLimit is told when + is
 // pressed at the max or a bigger number was typed (the screen says why, e.g. "Only 3 in stock").
-export function Stepper({ value, onChange, min = 1, max = 9999, decimals = true, unit, onLimit, testID }: {
-  value: number; onChange: (v: number) => void; min?: number; max?: number; decimals?: boolean; unit?: string; onLimit?: () => void;
+// Typing calls onChange at each key ("1" on the way to "12") with typing = true, then onTyped when the box is left.
+export function Stepper({ value, onChange, onTyped, min = 1, max = 9999, decimals = true, unit, onLimit, testID }: {
+  value: number; onChange: (v: number, typing?: boolean) => void; onTyped?: () => void; min?: number; max?: number; decimals?: boolean; unit?: string; onLimit?: () => void;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -292,12 +293,13 @@ export function Stepper({ value, onChange, min = 1, max = 9999, decimals = true,
           onBlur={() => {
             if (over) onLimit?.();
             setText(null);
+            onTyped?.();
           }}
           onChangeText={(v) => {
             const clean = decimals ? v.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1").replace(/(\.\d{3})\d+/, "$1") : v.replace(/\D/g, "");
             setText(clean);
             const n = Number(clean);
-            if (clean !== "" && Number.isFinite(n) && n > 0) onChange(fit(n));
+            if (clean !== "" && Number.isFinite(n) && n > 0) onChange(fit(n), true);
           }}
           style={{ width: Math.max(60, 14 * shown.length + 4), height: unit ? 30 : 44, padding: 0, textAlign: "center",
             fontFamily: fonts.display, fontSize: 24, color: colors.ink }} />

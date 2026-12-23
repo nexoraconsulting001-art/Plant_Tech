@@ -4,7 +4,7 @@
 // GET /orders/cart/today); billing or discarding removes them.
 // product_id "loose-…" = a line billed without stock; the server gets product_id null for it.
 // price = the price for this order; list_price = the shop's price when the item was added.
-// discount (a line) = rupees off the whole line, cleared when its quantity or price changes (discount.ts).
+// discount (a line) = rupees off the whole line, kept until the line is no longer worth more than it (discount.ts).
 // discountPercent = the order's discount, after the items'; discount (the order) = rupees, from before percentages.
 // gstRemoved = the owner's "Bill without GST": same total, no GST shown (saved with the order).
 // unit = the product's unit when it was added (none = pieces): 1.5 is allowed for kg, litre, metre only.
@@ -26,7 +26,7 @@ import { ApiError, apiGet } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { CartSync, Order } from "@/src/cart-sync";
 import { notice } from "@/src/confirm";
-import { changeLine, discountTooBig, lineTotal, orderTotals } from "@/src/discount";
+import { discountTooBig, fitDiscount, lineTotal, orderTotals } from "@/src/discount";
 import { plural } from "@/src/format";
 import type { Invoice, Product } from "@/src/types";
 import { MAX_QTY, measuredUnit, roundQty } from "@/src/units";
@@ -42,7 +42,7 @@ export type CartItem = {
   stock?: number | null;
   unit?: string | null;
   discount?: number; // rupees off the whole line
-  discount_was?: number; // the discount that a new quantity or price cleared (on this phone only)
+  discount_was?: number; // the discount that the line could no longer carry (on this phone only)
 };
 
 export type OrderCustomer = { id: string; name: string; phone: string; purchase_count?: number; outstanding?: number };
@@ -58,9 +58,10 @@ type CartContextType = {
   customer: OrderCustomer | null;
   items: CartItem[];
   addItem: (item: CartItem) => void;
-  setQuantity: (product_id: string, qty: number) => void;
+  setQuantity: (product_id: string, qty: number, typing?: boolean) => void;
   setPrice: (product_id: string, price: number) => void;
   removeItem: (product_id: string) => void;
+  typed: (product_id: string) => void; // the quantity or price box was left: a discount the line can't carry goes
   setLineDiscount: (product_id: string, rupees: number) => void;
   discount: number; // the order's discount in rupees, worked out from the percentage when there is one
   discountPercent: number | null;
@@ -282,12 +283,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const had = prev.find((i) => i.product_id === item.product_id);
       if (!had) return [...prev, { ...item, list_price: item.list_price ?? item.price, quantity: fitQty(item.quantity) }];
       const next = { ...had, unit: item.unit ?? had.unit, stock: item.stock ?? had.stock }; // the newer stock count
-      return prev.map((i) => (i === had ? changeLine(next, { quantity: fitQty(had.quantity + item.quantity) }) : i));
+      return prev.map((i) => (i === had ? fitDiscount({ ...next, quantity: fitQty(had.quantity + item.quantity) }) : i));
     });
-  const setQuantity = (id: string, qty: number) =>
-    setItems((prev) => (qty <= 0 ? prev.filter((i) => i.product_id !== id) : prev.map((i) => (i.product_id === id ? changeLine(i, { quantity: fitQty(qty) }) : i))));
+  // Typing lands here at each key ("1" on the way to "12"), so a discount is only checked once the box is left (typed).
+  const setQuantity = (id: string, qty: number, typing = false) =>
+    setItems((prev) => (qty <= 0 ? prev.filter((i) => i.product_id !== id) : prev.map((i) => (i.product_id === id ? (typing ? (x: CartItem) => x : fitDiscount)({ ...i, quantity: fitQty(qty) }) : i))));
   const setPrice = (id: string, price: number) =>
-    setItems((prev) => prev.map((i) => (i.product_id === id ? changeLine(i, { price: Math.max(0, price) }) : i)));
+    setItems((prev) => prev.map((i) => (i.product_id === id ? { ...i, price: Math.max(0, price) } : i)));
+  const typed = (id: string) => setItems((prev) => prev.map((i) => (i.product_id === id ? fitDiscount(i) : i)));
   const setLineDiscount = (id: string, rupees: number) =>
     setItems((prev) => prev.map((i) => (i.product_id === id ? { ...i, discount: Math.max(0, rupees), discount_was: undefined } : i)));
   const removeItem = (id: string) => setItems((prev) => prev.filter((i) => i.product_id !== id));
@@ -304,7 +307,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <CartContext.Provider value={{
-      customer, items, addItem, setQuantity, setPrice, setLineDiscount, removeItem,
+      customer, items, addItem, setQuantity, setPrice, typed, setLineDiscount, removeItem,
       discount: d, discountPercent: order.discountPercent ?? null, itemsDiscount, subtotal,
       setDiscountPercent: (v) => change((x) => ({ ...x, discountPercent: v || null, discount: 0 })),
       removeDiscount: () => change((x) => ({ ...x, discountPercent: null, discount: 0 })),

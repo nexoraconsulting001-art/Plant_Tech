@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const { changeLine, discountTooBig, lineTotal, orderTotals, percentOf } = await import("../src/discount.ts");
+const { discountTooBig, fitDiscount, lineTotal, orderTotals, percentOf } = await import("../src/discount.ts");
 
 const basil = { price: 30, quantity: 10, discount: 50 };
 const rose = { price: 150, quantity: 1 };
@@ -21,11 +21,12 @@ test("the percentage is worked out to the paisa", () => {
   assert.equal(percentOf(1.3, 50), 0.65);
 });
 
-test("changing the quantity or the price clears the item's discount and says what it was", () => {
-  assert.deepEqual(changeLine(basil, { quantity: 1 }), { price: 30, quantity: 1, discount: 0, discount_was: 50 });
-  assert.deepEqual(changeLine(basil, { price: 28 }), { price: 28, quantity: 10, discount: 0, discount_was: 50 });
-  assert.deepEqual(changeLine(basil, { quantity: 10 }), basil);
-  assert.deepEqual(changeLine(rose, { quantity: 2 }), { price: 150, quantity: 2 });
+test("a changed line keeps its discount while it is worth more, then says what was removed", () => {
+  const pot = { price: 300, quantity: 4, discount: 500 };
+  for (const quantity of [5, 3, 2]) assert.deepEqual(fitDiscount({ ...pot, quantity }), { ...pot, quantity });
+  assert.deepEqual(fitDiscount({ ...pot, quantity: 1 }), { price: 300, quantity: 1, discount: 0, discount_was: 500 });
+  assert.deepEqual(fitDiscount({ ...pot, price: 125 }), { price: 125, quantity: 4, discount: 0, discount_was: 500 }); // as big as the line
+  assert.deepEqual(fitDiscount(rose), rose);
 });
 
 test("a discount as big as the line is refused and not counted", () => {

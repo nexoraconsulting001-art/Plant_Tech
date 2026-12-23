@@ -995,7 +995,7 @@
   "Discount on {{name}}, in rupees": "{{name}} पर छूट, रुपये में",
   "The discount must be less than {{amount}}.": "छूट {{amount}} से कम होनी चाहिए।",
   "The discount on {{name}} must be less than {{amount}}.": "{{name}} पर छूट {{amount}} से कम होनी चाहिए।",
-  "The {{amount}} discount was removed because the quantity or price changed. Add it again if needed.": "मात्रा या दाम बदलने से {{amount}} की छूट हट गई। ज़रूरत हो तो दोबारा डालें।",
+  "The {{amount}} discount was removed: it must be less than the item's total. Add it again if needed.": "{{amount}} की छूट हट गई: छूट आइटम के कुल दाम से कम होनी चाहिए। ज़रूरत हो तो दोबारा डालें।",
   "Discount {{percent}}%": "छूट {{percent}}%",
   "item discounts {{amount}}": "सामान पर छूट {{amount}}",
   "Password changed. You have been logged out on your other phones.": "पासवर्ड बदल गया। आपके दूसरे फ़ोन से लॉग आउट कर दिया गया है।",

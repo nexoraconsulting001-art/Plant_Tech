@@ -177,7 +177,7 @@ function Line({ it }: { it: CartItem }) {
             </T>
           )}
         </View>
-        <PriceBox price={it.price} onChange={(v) => cart.setPrice(it.product_id, v)} name={it.name} changed={changed} />
+        <PriceBox price={it.price} onChange={(v) => cart.setPrice(it.product_id, v)} onDone={() => cart.typed(it.product_id)} name={it.name} changed={changed} />
       </View>
       <View style={{ gap: spacing.xs }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
@@ -195,7 +195,7 @@ function Line({ it }: { it: CartItem }) {
         )}
         {!!it.discount_was && (
           <T v="small" color={colors.amberInk} testID={`cart-discount-cleared-${it.name}`}>
-            {t("The {{amount}} discount was removed because the quantity or price changed. Add it again if needed.",
+            {t("The {{amount}} discount was removed: it must be less than the item's total. Add it again if needed.",
               { amount: formatCurrency(it.discount_was) })}
           </T>
         )}
@@ -207,7 +207,7 @@ function Line({ it }: { it: CartItem }) {
           <T v="bold" color={colors.red}>{t("Remove")}</T>
         </Pressable>
         <Stepper value={it.quantity} min={0} max={max} unit={unitLabel(it.unit)}
-          onChange={(q) => cart.setQuantity(it.product_id, q)} testID={`cart-qty-${it.name}`}
+          onChange={(q, typing) => cart.setQuantity(it.product_id, q, typing)} onTyped={() => cart.typed(it.product_id)} testID={`cart-qty-${it.name}`}
           onLimit={stock != null && !isOwner ? () => toast.show(askOwner(it.name, stock, it.unit), "error") : undefined} />
       </View>
       {stock != null && short && (
@@ -224,7 +224,7 @@ function Line({ it }: { it: CartItem }) {
 }
 
 // "₹ [600]": the price for this order only; the product keeps its own price.
-function PriceBox({ price, onChange, name, changed }: { price: number; onChange: (v: number) => void; name: string; changed: boolean }) {
+function PriceBox({ price, onChange, onDone, name, changed }: { price: number; onChange: (v: number) => void; onDone: () => void; name: string; changed: boolean }) {
   const { t } = useTranslation();
   const [text, setText] = useState(String(price));
   return (
@@ -238,7 +238,7 @@ function PriceBox({ price, onChange, name, changed }: { price: number; onChange:
           setText(clean);
           if (clean !== "" && Number.isFinite(Number(clean))) onChange(Number(clean));
         }}
-        onBlur={() => setText(String(price))}
+        onBlur={() => { setText(String(price)); onDone(); }}
         style={{ flex: 1, minWidth: 0, width: 0, minHeight: 48, paddingHorizontal: spacing.sm, paddingRight: spacing.md, textAlign: "right", fontFamily: fonts.semibold, fontSize: 20, color: colors.ink }} />
     </View>
   );
@@ -249,7 +249,7 @@ function AmountBox({ value, onChange, label, testID, prefix, suffix, error, max 
   value: number; onChange: (v: number) => void; label: string; testID: string; prefix?: string; suffix?: string; error?: boolean; max?: number;
 }) {
   const [text, setText] = useState(value ? String(value) : "");
-  // cleared or replaced from outside (the quantity changed); while typing "12." the text stays as typed
+  // cleared or replaced from outside (the line can't carry it any more); while typing "12." the text stays as typed
   const [seen, setSeen] = useState(value);
   if (seen !== value) {
     setSeen(value);

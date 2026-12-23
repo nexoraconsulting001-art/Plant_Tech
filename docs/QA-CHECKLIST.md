@@ -173,7 +173,7 @@ Owner A adds employee W (Employees → Manage → Add employee). Test with W log
 | G.13 | New item → "This bill only" ₹50 × 2 | Line shows "not from stock"; stock unchanged after paying | 1 | | |
 | G.14 | Toggle on a 5-inch phone / narrow browser | "Add to products" / "This bill only" fit inside their buttons | 1 | | |
 | G.15 | Cart: remove a line, change quantities | Total updates right away | 1 | | |
-| G.16 | Item discount of ₹50 on 10 × ₹30, then change the quantity to 1 | ₹250 first; then the discount is removed with a note and the item is ₹30 | 1 | | |
+| G.16 | Item discount of ₹500 on 4 × ₹300, then change the quantity to 2, then to 1 | ₹700 first; ₹100 at 2; at 1 the discount is removed with a note and the item is ₹300 | 1 | | |
 | G.17 | Order discount `12.5` % on ₹333 | − ₹41.63; total ₹291.37; 101 can't be typed | 2 | | |
 | G.18 | Add items, force-close the app, reopen | Order still there | 1 | | |
 | G.19 | Item in cart, owner changes its price on another phone, then pay | (Known limit 3) note which price the bill used | 2 | | |

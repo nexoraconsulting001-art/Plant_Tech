@@ -22,10 +22,8 @@ export function orderTotals(items: Line[], discount: number, percent: number | n
   return { subtotal, discount: off, itemsDiscount: items.reduce((s, i) => s + lineDiscount(i), 0), total: subtotal - off };
 }
 
-// The quantity or price of a line changed: its discount was agreed for the old one, so it goes. `discount_was` lets
-// the order say so until a new one is typed.
-export function changeLine<T extends Line & { discount_was?: number }>(line: T, to: Partial<T>): T {
-  const next = { ...line, ...to };
-  if (!line.discount || (next.quantity === line.quantity && next.price === line.price)) return next;
-  return { ...next, discount: 0, discount_was: line.discount };
+// The line changed: its discount stays as long as it is still less than the line's value, else it goes (₹500 off 4 × ₹300
+// stays down to 2 and goes at 1). `discount_was` lets the order say so until a new one is typed.
+export function fitDiscount<T extends Line & { discount_was?: number }>(line: T): T {
+  return discountTooBig(line) ? { ...line, discount: 0, discount_was: line.discount ?? 0 } : line;
 }

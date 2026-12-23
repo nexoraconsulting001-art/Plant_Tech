@@ -40,7 +40,7 @@ Screen tests run against the local test server (`backend/tests/devserver.py`: a 
 | BILL-03 | A bill with two items adds both to the total | billing.spec.ts |
 | BILL-04 | A saved bill appears in the Orders list | billing.spec.ts |
 | BILL-05 | An item's discount in rupees comes off its whole line, then the order's percentage; the bill shows both and the same total | billing.spec.ts |
-| BILL-06 | Changing an item's quantity removes its discount and says so | billing.spec.ts |
+| BILL-06 | An item keeps its discount until the item is no longer worth more than it, then it is removed and says so | billing.spec.ts |
 | BILL-07 | A discount as big as the item's value is refused; the order can't go to payment until it is put right | billing.spec.ts |
 | CREDIT-01 | A bill put fully on credit shows the whole amount on credit | credit.spec.ts |
 | CREDIT-02 | A part payment (100 now) keeps the rest on credit | credit.spec.ts |

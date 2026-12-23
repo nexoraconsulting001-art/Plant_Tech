@@ -83,20 +83,43 @@ test("BILL-05 an item's rupee discount, then the order's percentage, on the orde
   await expect(page.getByText("Discount 12.5%")).toBeVisible();
 });
 
-test("BILL-06 changing the quantity removes the item's discount and says so", async ({ page }) => {
+test("BILL-06 an item keeps its discount until the item is no longer worth more, then says so", async ({ page }) => {
   await startOrderForNewCustomer(page, `Changed Customer ${tag()}`);
   await addItem(page, "Money Plant");
   const one = await amount(page, "cart-total");
   const qty = page.getByTestId("cart-qty-Money Plant-value");
-  await qty.fill("3");
+  const off = page.getByTestId("cart-line-discount-Money Plant");
+  const cleared = page.getByTestId("cart-discount-cleared-Money Plant");
+  const big = one + 5; // more than one piece, less than two
+  await qty.fill("4");
   await qty.blur();
-  await page.getByTestId("cart-line-discount-Money Plant").fill("50");
-  expect(await amount(page, "cart-total")).toBe(3 * one - 50);
-  await qty.fill("1");
+  await off.fill(String(big));
+  expect(await amount(page, "cart-total")).toBe(4 * one - big);
+  await qty.fill("");
+  await qty.pressSequentially("12"); // "1" on the way doesn't count
   await qty.blur();
+  expect(await amount(page, "cart-total")).toBe(12 * one - big);
+  await qty.fill("2");
+  await qty.blur();
+  expect(await amount(page, "cart-total")).toBe(2 * one - big);
+  await expect(cleared).toHaveCount(0);
+  await page.getByTestId("cart-qty-Money Plant-minus").click();
   expect(await amount(page, "cart-total")).toBe(one);
-  await expect(page.getByTestId("cart-line-discount-Money Plant")).toHaveValue("");
-  await expect(page.getByTestId("cart-discount-cleared-Money Plant")).toContainText("₹50");
+  await expect(off).toHaveValue("");
+  await expect(cleared).toContainText(`₹${big}`);
+
+  // a new price typed key by key passes through small numbers too: the discount is checked when the box is left
+  await off.fill("5");
+  const price = page.getByTestId("cart-price-Money Plant");
+  await price.fill("");
+  await price.pressSequentially("20");
+  await price.blur();
+  expect(await amount(page, "cart-total")).toBe(15);
+  await expect(off).toHaveValue("5");
+  await price.fill("4");
+  await price.blur();
+  expect(await amount(page, "cart-total")).toBe(4);
+  await expect(off).toHaveValue("");
 });
 
 test("BILL-07 a discount as big as the item is refused before payment", async ({ page }) => {
