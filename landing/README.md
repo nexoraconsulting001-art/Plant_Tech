@@ -8,6 +8,8 @@ A static page, separate from the app. Open `index.html` in a browser; there is n
 - **Owners' words:** hidden until there are real ones. A comment in section 9 marks the spot. Real owners only, with written permission.
 - **Sharper pictures:** the painted nursery picture is a 600 x 400 preview copy. Replace `hero-nursery.webp` with the full-size original from Canva, saved about 1400 px wide.
 - **Video:** `assets/video/intro-wide.mp4` (computer) and `intro-tall.mp4` (phone). Replace the files to change the video; it downloads only after a tap.
+- **Android app file:** `download/hara-hisaab-1.2.0-6.apk` is only on the server (`/var/www/harahisaab-landing/download/`), not in this repo. It is the production app, version 1.2.0 build 6, never the QA app. For a new version, put the new file there under a new name, then change the link, version and size in the download section.
+- **iPhone app:** the button opens the production web app. Change the link when that app moves to a new address.
 - **Pricing:** section 10 is left out until a price is decided.
 
 Every Hindi line sits next to its English one in `index.html`: `class="hi"` and `class="en"`. Change both.

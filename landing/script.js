@@ -38,6 +38,9 @@ if (WHATSAPP_NUMBER) {
   say("WhatsApp नंबर अभी जोड़ना बाकी है", "The WhatsApp number still has to be added");
 }));
 
+// iPhone visitors see the iPhone steps first.
+if (/iPhone|iPad|iPod/.test(navigator.userAgent)) root.dataset.os = "iphone";
+
 // The video is downloaded only after a tap. Phones get the tall version.
 document.querySelector("[data-play]").addEventListener("click", (e) => {
   const video = document.createElement("video");

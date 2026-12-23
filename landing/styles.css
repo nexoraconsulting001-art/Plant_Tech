@@ -189,6 +189,22 @@ main>.benefits{padding-block:0 var(--pad)}
 .who-said{display:flex;align-items:center;gap:12px;margin:24px 0 16px;color:var(--soft)}
 .face{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--sun-tint);color:var(--warm)}
 
+/* 9b download. The visitor's own phone comes first (data-os is set in script.js). */
+.download{background:#D3E7D8}
+.download .pill{background:#fff}
+.get{display:grid;gap:24px;max-width:1040px;margin-inline:auto}
+.get .card{padding:24px}
+[data-os=iphone] .iphone{order:-1}
+.get h3{display:flex;align-items:center;gap:16px;margin-bottom:24px}
+.get .btn{width:100%}
+.get .note{margin-top:12px;font-size:var(--t5);line-height:1.5;color:var(--soft)}
+.get ol{counter-reset:step;margin-top:24px;display:grid;gap:16px}
+.get li{position:relative;padding-left:48px;min-height:32px;counter-increment:step}
+.get li::before{content:counter(step);position:absolute;left:0;top:0;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--tint);color:var(--green);font:800 var(--t5)/1 "Baloo 2",sans-serif}
+.get li b{font-weight:400;color:var(--green);white-space:nowrap}
+.key{display:inline-flex;align-items:center;gap:4px;padding:0 8px;border-radius:8px;min-height:28px;line-height:28px;background:var(--tint);vertical-align:middle}
+.key .i{width:20px;height:20px}
+
 /* 11 faq */
 .faq{background:var(--white)}
 .faq .head .btn{margin-top:24px}
@@ -250,6 +266,7 @@ main>.benefits{padding-block:0 var(--pad)}
 @media(min-width:760px){
   .cards{grid-template-columns:repeat(3,1fr)}
   .steps{grid-template-columns:repeat(3,1fr);gap:24px}
+  .get{grid-template-columns:1fr 1fr}
   .steps li{padding:64px 0 0}
   .steps .card{height:100%}
   .steps li:not(:last-child)::before{left:50%;top:18px;bottom:auto;width:calc(100% + 24px);border-left:0;border-top:4px dotted var(--leaf)}
@@ -292,7 +309,7 @@ main>.benefits{padding-block:0 var(--pad)}
   .faq .head{position:sticky;top:120px}
   .faq summary{padding:20px 24px}.faq details p{padding:0 24px 24px}
   .steps h3{padding:24px 24px 4px}.steps p{padding:0 24px 32px}
-  .quotes .card{padding:32px}
+  .quotes .card,.get .card{padding:32px}
   .legal{grid-template-columns:auto auto;justify-content:space-between}
 }
 @media(hover:hover){.card:hover{transform:translateY(-6px);box-shadow:var(--sh2)}.player button:hover img{transform:scale(1.02)}}
