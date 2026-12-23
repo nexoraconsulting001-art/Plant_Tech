@@ -24,7 +24,7 @@ Both kinds are idempotent through a marker in `push_marks` (_id = what was sent,
 `state` "claimed", then "sent"): inserting it is the claim, so restarts and several processes never send twice.
 The sending itself is a queued job (push.py) that survives restarts.
 
-The owner turns each one on or off, and picks the summary time, in More -> Notifications (`businesses.notify`).
+The owner turns each one on or off, and picks the summary time, in More -> Settings -> Notifications (`businesses.notify`).
 Texts are in the language of the app on each phone (English or Hindi, kept with the phone's push token).
 """
 import asyncio

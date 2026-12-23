@@ -34,9 +34,10 @@ test("QUOTE-02 a quote keeps its item discount and its percentage", async ({ pag
   expect(await amount(page, "cart-total")).toBe(total);
 });
 
-test("ADMIN-01 an app admin opens App overview from More and sees the totals", async ({ page }) => {
+test("ADMIN-01 an app admin opens App overview from More > Admin tools and sees the totals", async ({ page }) => {
   await page.goto("/more");
-  await page.getByTestId("more-overview").click();
+  await page.getByTestId("more-admin").click();
+  await page.getByTestId("admin-overview").click();
   await expect(page.getByTestId("ov-shops")).toBeVisible();
   await expect(page.getByTestId("ov-bills")).toBeVisible();
   await expect(page.getByTestId("ov-sales")).toBeVisible();
@@ -44,7 +45,8 @@ test("ADMIN-01 an app admin opens App overview from More and sees the totals", a
 
 test("ADMIN-02 the demo shop is in no total, only in the shop list", async ({ page }) => {
   await page.goto("/more");
-  await page.getByTestId("more-overview").click();
+  await page.getByTestId("more-admin").click();
+  await page.getByTestId("admin-overview").click();
   await expect(page.getByText("The demo shop is not counted.")).toBeVisible();
   // the demo shop's month of made-up bills would be hundreds; other tests bill in the demo shop only
   await page.getByTestId("seg-month").click();
@@ -57,7 +59,8 @@ test("ADMIN-02 the demo shop is in no total, only in the shop list", async ({ pa
 
 test("ADMIN-03 a shop's page shows its order value for each day", async ({ page }) => {
   await page.goto("/more");
-  await page.getByTestId("more-overview").click();
+  await page.getByTestId("more-admin").click();
+  await page.getByTestId("admin-overview").click();
   await page.getByTestId("ov-all-shops").click();
   await page.getByTestId("ov-search").fill("Green House");
   await page.locator('[data-testid^="ov-shop-"]').first().click();

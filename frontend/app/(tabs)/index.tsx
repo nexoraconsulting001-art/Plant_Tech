@@ -175,7 +175,7 @@ function BelowZero({ items, count }: { items: Below[]; count: number }) {
 }
 
 // Products at or below their low-stock alert level (the Products tab's Low filter), lowest first, and how many
-// are out of stock (its Out filter). The owner also gets these as phone notifications (More → Notifications).
+// are out of stock (its Out filter). The owner also gets these as phone notifications (More → Settings → Notifications).
 function LowStock({ items, count, out }: { items: Low[]; count: number; out: number }) {
   const { t } = useTranslation();
   const router = useRouter();

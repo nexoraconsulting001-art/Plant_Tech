@@ -46,9 +46,15 @@ Screen tests run against the local test server (`backend/tests/devserver.py`: a 
 | CREDIT-02 | A part payment (100 now) keeps the rest on credit | credit.spec.ts |
 | QUOTE-01 | An order left unpaid is kept and shows under open quotes on New order | quotes-admin.spec.ts |
 | QUOTE-02 | A quote's item discount and order percentage are still there when it is opened again | quotes-admin.spec.ts |
-| ADMIN-01 | An app admin opens App overview from More and sees shops, bills and sales | quotes-admin.spec.ts |
+| ADMIN-01 | An app admin opens App overview from More > Admin tools and sees shops, bills and sales | quotes-admin.spec.ts |
 | ADMIN-02 | App overview leaves the demo shop out of its totals and says so; the shop list still shows it, marked | quotes-admin.spec.ts |
 | ADMIN-03 | A shop's page shows its order value in rupees for each day: 7 days, then all 30 | quotes-admin.spec.ts |
+| MENU-01 | The owner's More menu is short: reports, suppliers and bills, employees, shop details, settings, language, log out; no admin row for a shop owner | menu.spec.ts |
+| MENU-02 | Suppliers and bills opens the supplier list, with Add supplier bill on top | menu.spec.ts |
+| MENU-03 | Settings holds notifications, change password and Delete account, and each opens | menu.spec.ts |
+| MENU-04 | Categories open from Shop details | menu.spec.ts |
+| MENU-05 | An employee's Me menu has only settings, language and log out, plus sales reports when the owner allows it; Settings shows no notifications | menu.spec.ts |
+| MENU-06 | Privacy policy and Terms of use show as links at the bottom of More | menu.spec.ts |
 | WEBAPP-01 | The web app's page carries the Home Screen name, icon, manifest and full-screen (iPhone) tags | webapp.spec.ts |
 | WEBAPP-02 | The web app's manifest opens it full screen, and its icons are served | webapp.spec.ts |
 
@@ -75,7 +81,7 @@ Grouped by file in the report. The main areas:
 
 | ID | Case |
 |---|---|
-| PHONE-01 | A bill opens in WhatsApp with the bill link (and in WhatsApp Business when chosen under More > WhatsApp app) |
+| PHONE-01 | A bill opens in WhatsApp with the bill link (and in WhatsApp Business when chosen under More > Settings > WhatsApp app) |
 | PHONE-02 | A quote shares on WhatsApp and as a QUOTATION PDF |
 | PHONE-03 | The camera scans a plant and finds it in stock |
 | PHONE-04 | A paper order photo is read; "Add new item" saves a missing item with opening stock |

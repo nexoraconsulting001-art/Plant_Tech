@@ -1,5 +1,6 @@
 // Shop details printed on every bill: name, logo, address, phone, GST. Also the shop's UPI IDs for the pay QR
-// (one is the default), the owner's own email address (for a forgotten password; it opens its own screen) and whether bills open in WhatsApp by themselves.
+// (one is the default), the owner's own email address (for a forgotten password; it opens its own screen), whether bills
+// open in WhatsApp by themselves, and the way to the shop's categories.
 import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -11,6 +12,7 @@ import { apiGet, apiPut, uploadImage } from "@/src/api";
 import { useEmailOtp } from "@/src/app-config";
 import { useAuth } from "@/src/auth";
 import { newUpiKey } from "@/src/business";
+import { MenuIcon } from "@/src/components/menu-icon";
 import { useToast } from "@/src/components/toast";
 import { UpiEditor } from "@/src/components/upi-editor";
 import { BottomBar, Button, Field, Header, Icon, LoadingView, PhoneField, Row, Screen, T, Thumb, Toggle } from "@/src/components/ui";
@@ -111,6 +113,8 @@ function ShopForm({ initial }: { initial: Business }) {
             </>
           )}
         </View>
+        <Row title={t("Categories")} subtitle={t("Names and GST rates")} left={<MenuIcon name="shape" />} chevron
+          onPress={() => router.push("/more/categories")} testID="shop-categories" />
         <Field label={t("Profit margin on cost (%)")} hint={t("Used to price new products from supplier bills. For example, 60% turns a cost of ₹100 into ₹160.")} value={profit}
           onChangeText={(v) => setProfit(v.replace(/[^0-9.]/g, ""))} keyboardType="decimal-pad" maxLength={6} testID="shop-profit"
           error={profitBad ? t("Enter a percentage from 0 to 1000") : undefined} />

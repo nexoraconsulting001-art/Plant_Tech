@@ -1,5 +1,5 @@
 // Opening WhatsApp (owner, Dec 2026: "I want WhatsApp Business to open"): each phone chooses WhatsApp, WhatsApp
-// Business or Ask each time (More > WhatsApp app; kept on this phone). On Android the chosen app is opened by its
+// Business or Ask each time (More > Settings > WhatsApp app; kept on this phone). On Android the chosen app is opened by its
 // package (the native module of expo-intent-launcher, in app builds after 1.2.0, called directly so this file also
 // runs on builds without it); if that app isn't installed, or on a build without the module, iPhone or the web, the
 // wa.me link opens as before (the phone's default).

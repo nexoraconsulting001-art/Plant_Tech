@@ -1,4 +1,4 @@
-// More → Notifications (owner only): low-stock alerts and the daily sales summary on the owner's phone, the
+// More → Settings → Notifications (owner only): low-stock alerts and the daily sales summary on the owner's phone, the
 // summary time, and whether this phone gets them. The choices are the shop's (every phone the owner uses);
 // the top card is about this phone. Employees never get these notifications.
 import { useCallback, useEffect, useState } from "react";

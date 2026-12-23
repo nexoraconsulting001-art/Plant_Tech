@@ -1,4 +1,4 @@
-// Suppliers: everyone the shop buys from, made automatically from supplier bills or added here.
+// Suppliers and bills: add a supplier bill, and everyone the shop buys from, made automatically from supplier bills or added here.
 import { useState } from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -27,8 +27,9 @@ export default function Suppliers() {
 
   return (
     <Screen>
-      <Header title={t("Suppliers")} right={<Button title={t("Add")} icon="plus" size="md" onPress={() => setAdding(true)} testID="suppliers-add" />} />
-      <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md, backgroundColor: colors.surface }}>
+      <Header title={t("Suppliers and bills")} />
+      <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.md, backgroundColor: colors.surface }}>
+        <Button title={t("Add supplier bill")} icon="file-document-outline" variant="scan" onPress={() => router.push("/more/supplier-bill")} testID="suppliers-add-bill" />
         <SearchBox value={search} onChangeText={setSearch} placeholder={t("Name, phone or GST number")} testID="suppliers-search" />
       </View>
       {q.isLoading ? <LoadingView /> : q.isError ? <ErrorView message={(q.error as Error).message} onRetry={q.refetch} /> : (
@@ -37,6 +38,7 @@ export default function Suppliers() {
           keyExtractor={(x) => x.id}
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}
           refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={q.refetch} tintColor={colors.green} />}
+          ListHeaderComponent={<Button title={t("Add supplier")} icon="plus" variant="dashed" size="md" onPress={() => setAdding(true)} testID="suppliers-add" />}
           ListEmptyComponent={<EmptyState icon="truck-outline" title={q.data?.length ? t("Nothing matches") : t("No suppliers yet")}
             subtitle={q.data?.length ? undefined : t("Suppliers are saved from supplier bills, or you can add them here.")} />}
           renderItem={({ item: x }) => (
