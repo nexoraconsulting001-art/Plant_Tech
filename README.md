@@ -8,6 +8,7 @@ A mobile point-of-sale app for plant nurseries. Staff photograph a plant, AI (Cl
 | API | FastAPI, MongoDB (Motor), Claude via the Anthropic SDK | `backend/` |
 | Photos | Cloudflare R2 (or local disk) | `backend/storage_client.py` |
 | Hosting | Docker on the shared Oracle VM, behind its Caddy | `deploy/` |
+| Landing page (public website, separate from the app) | Plain HTML, CSS and JS, no build step | `landing/` |
 
 ## Environments
 
