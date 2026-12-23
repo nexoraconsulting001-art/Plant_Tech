@@ -27,6 +27,7 @@ export default function ForgotPassword() {
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
+  const [show, setShow] = useState(false); // both password fields
   const [busy, setBusy] = useState(false);
 
   async function send() {
@@ -69,10 +70,15 @@ export default function ForgotPassword() {
         {sent ? (
           <>
             <OtpField value={otp} onChangeText={setOtp} onResend={send} testID="forgot-otp" />
-            <Field label={t("New {{word}}", { word: t("password") })} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
+            <Field label={t("New {{word}}", { word: t("password") })} value={password} onChangeText={setPassword} secureTextEntry={!show} autoCapitalize="none"
               hint={t("At least 8 characters")} testID="forgot-new" />
-            <Field label={t("New {{word}} again", { word: t("password") })} value={again} onChangeText={setAgain} secureTextEntry autoCapitalize="none"
-              error={again && again !== password ? t("These do not match") : undefined} testID="forgot-again" />
+            <View style={{ gap: 6 }}>
+              <Field label={t("New {{word}} again", { word: t("password") })} value={again} onChangeText={setAgain} secureTextEntry={!show} autoCapitalize="none"
+                error={again && again !== password ? t("These do not match") : undefined} testID="forgot-again" />
+              <Pressable onPress={() => setShow(!show)} testID="forgot-show" style={{ alignSelf: "flex-end", minHeight: 44, justifyContent: "center" }}>
+                <T v="label" color={colors.green}>{show ? t("Hide passwords") : t("Show passwords")}</T>
+              </Pressable>
+            </View>
             <Button title={t("Save and log in")} icon="lock-check" onPress={() => run(save)} loading={busy}
               disabled={otp.length !== 6 || password.length < 8 || password !== again} testID="forgot-save" />
             <Pressable onPress={() => setSent(false)} style={{ minHeight: 52, alignItems: "center", justifyContent: "center" }}>

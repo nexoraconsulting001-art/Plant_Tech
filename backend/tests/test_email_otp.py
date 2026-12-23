@@ -1,7 +1,7 @@
 """An owner's email address (confirmed with an OTP) and resetting a forgotten password with an OTP sent there."""
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -68,7 +68,7 @@ def test_owner_adds_an_email_with_password_and_otp(client, mails):
     for bad in ("suresh", "a@b", "a b@example.com", "a@example.com, b@example.com", "<a@example.com>"):
         assert shop.post("/api/auth/email", {"email": bad, "password": PASSWORD}).status_code == 400, bad
     r = shop.post("/api/auth/email", {"email": " Suresh@Example.com ", "password": PASSWORD})
-    assert r.json() == {"sent_to": EMAIL, "minutes": 10}
+    assert r.json() == {"sent_to": EMAIL, "minutes": 15}
     to, purpose, code = mails[-1]
     assert (to, purpose, len(code)) == (EMAIL, "confirm", 6)
     assert shop.post("/api/auth/email/confirm", {"otp": other(code)}).json()["code"] == "wrong_otp"
@@ -83,7 +83,7 @@ def test_owner_adds_an_email_with_password_and_otp(client, mails):
 def test_reset_sets_a_new_password_and_logs_out_other_phones(client, mails):
     shop = Shop(client)
     add_email(shop, mails)
-    assert forgot(client).json() == {"status": "ok", "minutes": 10}
+    assert forgot(client).json() == {"status": "ok", "minutes": 15}
     to, purpose, code = mails[-1]
     assert (to, purpose) == (EMAIL, "reset")
     assert reset(client, code, "short").status_code == 400  # refused before the OTP is spent
@@ -158,6 +158,8 @@ def test_otps_expire_and_a_new_one_replaces_the_old(client, mails):
     db = db_module.get_db()
     stored = run(db.email_codes.find_one({"_id": {"$regex": "^reset:"}}))
     assert second not in str(stored)  # only a hash is kept
+    left = stored["expires_at"].replace(tzinfo=timezone.utc) - datetime.now(timezone.utc)
+    assert timedelta(minutes=14) < left <= timedelta(minutes=15)
     run(db.email_codes.update_one({"_id": stored["_id"]}, {"$set": {"expires_at": datetime.now(timezone.utc)}}))
     assert reset(client, second).status_code == 400
     assert run(db.email_codes.index_information())["expires_at_1"]["expireAfterSeconds"] == 0
@@ -227,6 +229,7 @@ def test_the_request_to_resend(monkeypatch):
     assert seen[0].headers["Authorization"] == "Bearer re_test"
     body = json.loads(seen[0].content)
     assert body["to"] == [EMAIL] and body["from"].endswith("<no-reply@example.com>")
+    assert "15 minutes" in body["text"] and "15 मिनट" in body["text"]
     assert body["text"].count("012345") == 2 and "012345" in body["subject"]
     with pytest.raises(httpx.HTTPStatusError):
         asyncio.run(email_otp.deliver(EMAIL, "reset", "012345"))

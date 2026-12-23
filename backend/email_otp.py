@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 
 SEND_URL = "https://api.resend.com/emails"
 SEND_TIMEOUT = 8  # seconds; the app itself gives up after 10
-CODE_MINUTES = 10
+CODE_MINUTES = 15
 MAX_TRIES = 5
 CONFIRM, RESET = "confirm", "reset"  # purposes
 

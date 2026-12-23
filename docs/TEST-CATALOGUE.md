@@ -32,7 +32,7 @@ Screen tests run against the local test server (`backend/tests/devserver.py`: a 
 | AUTH-03 | A wrong password is refused; the owner stays on the login screen | auth.spec.ts |
 | AUTH-04 | The owner logs out from More and lands on the welcome screen | auth.spec.ts |
 | EMAIL-01 | Sign-up needs an email; a wrong OTP is refused, a mistyped address can be changed, and the right OTP opens the shop setup | email.spec.ts |
-| EMAIL-02 | A forgotten password is reset with the OTP from the email; the old password then fails and the new one works | email.spec.ts |
+| EMAIL-02 | A forgotten password is reset with the OTP from the email, and both new-password fields can be shown and hidden; the old password then fails and the new one works | email.spec.ts |
 | EMAIL-03 | An owner without a saved email is asked on the home screen (Later asks again next time) and adds it with password and OTP | email.spec.ts |
 | EMAIL-04 | The owner sees the saved email in Shop details and changes it | email.spec.ts |
 | BILL-01 | A cash bill for a new customer is saved, shows as paid, with the order's total | billing.spec.ts |
