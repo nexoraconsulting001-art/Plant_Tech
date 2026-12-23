@@ -84,6 +84,7 @@ main>.hero{position:relative;isolation:isolate;overflow:hidden;color:#fff;backgr
 .hero .tag{color:#FFD483;margin-top:16px}
 .trustline{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:16px;font-size:var(--t5);color:var(--on-dark)}
 .trustline li{display:flex;align-items:center;gap:4px}
+.trustline a{padding-block:10px}
 .trustline .i{width:16px;height:16px;color:var(--sun);stroke-width:3}
 .hero-stage{position:relative;height:528px;margin-top:40px}
 .hero-stage .front{position:absolute;width:248px;left:50%;margin-left:-124px;top:0}
@@ -196,7 +197,7 @@ main>.benefits{padding-block:0 var(--pad)}
 .get .card{padding:24px}
 [data-os=iphone] .iphone{order:-1}
 .get h3{display:flex;align-items:center;gap:16px;margin-bottom:24px}
-.get .btn{width:100%}
+.get .btn{width:100%;padding-inline:16px;white-space:normal}
 .get .note{margin-top:12px;font-size:var(--t5);line-height:1.5;color:var(--soft)}
 .get ol{counter-reset:step;margin-top:24px;display:grid;gap:16px}
 .get li{position:relative;padding-left:48px;min-height:32px;counter-increment:step}
