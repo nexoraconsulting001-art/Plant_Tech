@@ -6,7 +6,7 @@ A static page, separate from the app. Open `index.html` in a browser; there is n
 - **Counts:** section 9 (`data-count`) shows 2 nurseries and 125+ bills, the live count of the two real nurseries on 23 Dec 2026. Update them as they grow.
 - **WhatsApp number:** `WHATSAPP_NUMBER` at the top of `script.js` sets every button and the shown number. Digits only, with 91 in front.
 - **Owners' words:** hidden until there are real ones. A comment in section 9 marks the spot. Real owners only, with written permission.
-- **Sharper pictures:** the painted pictures are 600 x 400 preview copies. Replace `hero-nursery.webp` and `before-notebook.webp` with the full-size originals from Canva, saved about 1400 px wide.
+- **Sharper pictures:** the painted nursery picture is a 600 x 400 preview copy. Replace `hero-nursery.webp` with the full-size original from Canva, saved about 1400 px wide.
 - **Video:** `assets/video/intro-wide.mp4` (computer) and `intro-tall.mp4` (phone). Replace the files to change the video; it downloads only after a tap.
 - **Pricing:** section 10 is left out until a price is decided.
 
@@ -18,11 +18,9 @@ Hand-painted gouache illustration of a small Indian roadside plant nursery in so
 
 The three "who it is for" pictures are crops of this same scene.
 
-**Before picture (notebook), 4:3**
-Hand-painted gouache illustration, view of a wooden counter in a small Indian plant nursery at dusk: a worn open notebook with a red cloth cover and blank pages, a messy pile of blank loose paper slips held down by a small stone, a pen, a steel cup of tea, potted plants behind, a warm bulb glow. No people. Deep forest green, leaf green, warm off-white and marigold orange palette, visible brush texture. All paper is completely blank. No text, no letters, no numbers, no logos, no phones.
-
 ## Credits
 - Fonts: Baloo 2 and Mukta (SIL Open Font License, texts in `assets/fonts/`).
 - Snake plant picture (`assets/images/snake-plant.webp`): computer-made for the intro video, not a photograph. No credit needed.
+- Hisab book picture (`assets/images/hisab-book.webp`): supplied by the owner, 23 Dec 2026.
 - Icons: Lucide (ISC licence).
 - The supplier bill picture is a made-up sample, not a real bill.
