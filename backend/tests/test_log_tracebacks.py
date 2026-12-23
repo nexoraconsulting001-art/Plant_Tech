@@ -12,7 +12,9 @@ import structlog
 import observability
 from settings import Settings
 
-PIN = "48" + "2913"  # not written out as one literal: tracebacks also show source lines
+# Not written out as one literal: tracebacks also show source lines. With letters, because plain digits can turn up by
+# chance in a log line's own timestamp.
+PIN = "pin-48" + "2913"
 
 
 def _fail(depth: int = 0):
@@ -46,7 +48,7 @@ def test_no_locals_in_tracebacks(capsys, fmt):
     out = _logged(capsys, Settings(log_format=fmt))
     took = time.perf_counter() - start
     assert "boom" in out and "_fail" in out  # the traceback itself is there
-    assert PIN not in out and "secret_pin" not in out and "4999" not in out
+    assert PIN not in out and "secret_pin" not in out and "'rows'" not in out
     assert took < 2, took
     assert len(out.splitlines()) < 300  # two tracebacks of 22 frames, not thousands of lines
     if fmt == "json":
