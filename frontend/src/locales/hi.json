@@ -1032,5 +1032,7 @@
   "This OTP is incorrect or has expired. Please check it or ask for a new one.": "यह OTP ग़लत है या इसका समय निकल गया है। कृपया फिर देखें या नया OTP मँगवाएँ।",
   "Email is not available yet. Please contact support.": "ईमेल की सुविधा अभी उपलब्ध नहीं है। कृपया सपोर्ट से संपर्क करें।",
   "Please enter a valid email address.": "कृपया सही ईमेल पता डालें।",
-  "The email could not be sent. Please try again later.": "ईमेल नहीं भेजा जा सका। कृपया थोड़ी देर बाद फिर कोशिश करें।"
+  "The email could not be sent. Please try again later.": "ईमेल नहीं भेजा जा सका। कृपया थोड़ी देर बाद फिर कोशिश करें।",
+  "Show passwords": "पासवर्ड दिखाएँ",
+  "Hide passwords": "पासवर्ड छिपाएँ"
 }

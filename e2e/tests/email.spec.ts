@@ -56,6 +56,11 @@ test("EMAIL-02 a forgotten password is reset with the OTP, and only the new pass
   await page.getByTestId("forgot-otp").fill(OTP);
   await page.getByTestId("forgot-new").fill("brand-new-pass");
   await page.getByTestId("forgot-again").fill("brand-new-pass");
+  for (const type of ["text", "password"]) { // Show, then Hide: both fields
+    await page.getByTestId("forgot-show").click();
+    await expect(page.getByTestId("forgot-new")).toHaveJSProperty("type", type);
+    await expect(page.getByTestId("forgot-again")).toHaveJSProperty("type", type);
+  }
   await page.getByTestId("forgot-save").click();
   await expect(page.getByTestId("home-new-order")).toBeVisible();
   await logOut(page);
